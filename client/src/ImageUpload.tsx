@@ -1,8 +1,8 @@
-import { Box, Container, Stack, Typography, Button } from "@mui/material";
-import { FC, useEffect, useState } from "react";
 import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
+import { Box, Button, Container, Stack, Typography } from "@mui/material";
+import { FC, useEffect, useState } from "react";
 
 const ImageUpload: FC = () => {
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
