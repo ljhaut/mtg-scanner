@@ -1,28 +1,35 @@
-import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import CloudUploadIcon from "@mui/icons-material/CloudUpload";
-import { Box, Button, Container, Stack, Typography } from "@mui/material";
-import { FC, useEffect, useState } from "react";
+import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate"
+import CheckCircleIcon from "@mui/icons-material/CheckCircle"
+import CloudUploadIcon from "@mui/icons-material/CloudUpload"
+import { Box, Button, Container, Stack, Typography } from "@mui/material"
+import { FC, useEffect, useState } from "react"
+import { uploadImage } from "../services/scannerService"
 
 const ImageUpload: FC = () => {
-  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [selectedImage, setSelectedImage] = useState<File | null>(null)
 
   useEffect(() => {
     const handlePaste = (event: ClipboardEvent) => {
-      const files = Array.from(event.clipboardData?.files ?? []);
-      const image = files.find((file) => file.type.startsWith("image/"));
+      const files = Array.from(event.clipboardData?.files ?? [])
+      const image = files.find((file) => file.type.startsWith("image/"))
 
       if (image) {
-        setSelectedImage(image);
+        setSelectedImage(image)
       }
-    };
+    }
 
-    window.addEventListener("paste", handlePaste);
+    window.addEventListener("paste", handlePaste)
 
     return () => {
-      window.removeEventListener("paste", handlePaste);
-    };
-  }, []);
+      window.removeEventListener("paste", handlePaste)
+    }
+  }, [])
+
+  const handleUpload = async () => {
+    if (!selectedImage) return
+
+    await uploadImage(selectedImage)
+  }
 
   return (
     <Box
@@ -132,16 +139,23 @@ const ImageUpload: FC = () => {
                   hidden
                   type="file"
                   onChange={(event) => {
-                    setSelectedImage(event.target.files?.[0] ?? null);
+                    setSelectedImage(event.target.files?.[0] ?? null)
                   }}
                 />
+              </Button>
+              <Button
+                disabled={!selectedImage}
+                onClick={handleUpload}
+                variant="outlined"
+              >
+                Upload image
               </Button>
             </Stack>
           </Box>
         </Stack>
       </Container>
     </Box>
-  );
-};
+  )
+}
 
-export default ImageUpload;
+export default ImageUpload

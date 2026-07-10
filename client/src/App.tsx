@@ -1,5 +1,5 @@
-import { CssBaseline, ThemeProvider, createTheme } from "@mui/material";
-import ImageUpload from "./ImageUpload";
+import { CssBaseline, ThemeProvider, createTheme } from "@mui/material"
+import ImageUpload from "./components/ImageUpload"
 
 const theme = createTheme({
   palette: {
@@ -17,7 +17,7 @@ const theme = createTheme({
     fontFamily:
       'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
   },
-});
+})
 
 function App() {
   return (
@@ -25,7 +25,7 @@ function App() {
       <CssBaseline />
       <ImageUpload />
     </ThemeProvider>
-  );
+  )
 }
 
-export default App;
+export default App
