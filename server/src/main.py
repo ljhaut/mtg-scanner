@@ -1,8 +1,28 @@
-from api.image_upload import image_upload_router
+from contextlib import asynccontextmanager
+
+import torch
+from api.scan import scan_router
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from services.ai import AIModels
 
-app = FastAPI()
+load_dotenv()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    print("Starting the application...")
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    print(f"Using device: {device}")
+    
+    app.state.device = device
+    app.state.ai_models = AIModels(device=device)
+
+    yield    
+
+app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -12,9 +32,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(image_upload_router)
+app.include_router(scan_router)
 
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("main:app", host="0.0.0.0", port=8000)

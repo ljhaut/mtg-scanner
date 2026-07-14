@@ -1,0 +1,129 @@
+import cv2
+import numpy as np
+import torch
+from fastapi import UploadFile
+from paddleocr import PaddleOCR
+from PIL import Image, UnidentifiedImageError
+from transformers import Sam3Model, Sam3Processor
+
+
+def roi_from_mask(image, mask, padding=16):
+    img = np.asarray(image.convert("RGB"))
+
+    m = mask.cpu().numpy() if hasattr(mask, "cpu") else np.asarray(mask)
+    m = (m > 0).astype(np.uint8)
+
+    ys, xs = np.where(m > 0)
+    if len(xs) == 0:
+        return None
+
+    h, w = img.shape[:2]
+
+    x1 = max(xs.min() - padding, 0)
+    y1 = max(ys.min() - padding, 0)
+    x2 = min(xs.max() + padding, w - 1)
+    y2 = min(ys.max() + padding, h - 1)
+
+    crop = img[y1:y2 + 1, x1:x2 + 1]
+    crop_mask = m[y1:y2 + 1, x1:x2 + 1]
+
+    return Image.fromarray(crop), crop_mask
+
+def enhance_roi_basic(pil_img, scale=3):
+    img = np.asarray(pil_img.convert("RGB"))
+
+    h, w = img.shape[:2]
+    up = cv2.resize(img, (w * scale, h * scale), interpolation=cv2.INTER_CUBIC)
+
+    up = cv2.fastNlMeansDenoisingColored(up, None, 3, 3, 7, 21)
+
+    blur = cv2.GaussianBlur(up, (0, 0), sigmaX=1.0)
+    sharp = cv2.addWeighted(up, 1.45, blur, -0.45, 0)
+
+    return Image.fromarray(sharp)
+
+def crop_name_area(card_roi):
+    img = np.asarray(card_roi.convert("RGB"))
+    h, w = img.shape[:2]
+
+    # Rough MTG name/title area. Tune these numbers for your images.
+    x1 = int(w * 0.08)
+    x2 = int(w * 0.78)
+    y1 = int(h * 0.04)
+    y2 = int(h * 0.20)
+
+    return Image.fromarray(img[y1:y2, x1:x2])
+
+def read_card_name_from_roi(image, mask, ocr: PaddleOCR):
+    roi_result = roi_from_mask(image, mask, padding=12)
+    if roi_result is None:
+        return None
+
+    roi = roi_result[0] if isinstance(roi_result, tuple) else roi_result
+
+    name_area = crop_name_area(roi)
+
+    enhanced_name = enhance_roi_basic(name_area, scale=4)
+
+    ocr_input = np.asarray(enhanced_name.convert("RGB"))
+    result = ocr.ocr(ocr_input, cls=False)
+
+    return result, roi, enhanced_name
+
+def is_short_numeric_ocr_noise(text):
+    text = text.strip()
+    return text.isdigit() or (len(text) <= 4 and text[:1].isdigit())
+
+def ocr_masks_for_image(image, results, ocr: PaddleOCR, min_score=0.5):
+    image_ocr_results = []
+
+    print(f"Detected masks: {len(results['masks'])}")
+
+    for mask_index, mask in enumerate(results["masks"]):
+        try:
+            result, _, _ = read_card_name_from_roi(image, mask, ocr=ocr)
+
+            texts = []
+            if result and result[0]:
+                for line in result[0]:
+                    box, (text, score) = line
+                    if not is_short_numeric_ocr_noise(text):
+                        texts.append((text, float(score)))
+
+            best_text = " ".join(text for text, score in texts if score >= min_score)
+
+            print(f"mask {mask_index}: {texts}")
+
+            image_ocr_results.append({
+                "mask_index": mask_index,
+                "text": best_text,
+                "texts": texts,
+            })
+
+        except Exception as e:
+            print(f"mask {mask_index}: ERROR: {e}")
+
+    return image_ocr_results
+
+def detect_cards(source_image: UploadFile, device: str, model: Sam3Model, processor: Sam3Processor, ocr: PaddleOCR):
+    try:
+        source_image.file.seek(0)
+        image = Image.open(source_image.file).convert("RGB")
+    except UnidentifiedImageError as exc:
+        raise ValueError("Invalid image file.") from exc
+
+    inputs = processor(images=image, text="card", return_tensors="pt").to(device)
+
+    with torch.no_grad():
+        outputs = model(**inputs)
+
+    results = processor.post_process_instance_segmentation(
+        outputs,
+        threshold=0.5,
+        mask_threshold=0.5,
+        target_sizes=inputs.get("original_sizes").tolist()
+    )[0]
+
+    image_ocr_results = ocr_masks_for_image(image, results, ocr=ocr)
+
+    return image_ocr_results

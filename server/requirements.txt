@@ -1,3 +1,12 @@
 fastapi
 uvicorn
 python-multipart
+numpy
+python-dotenv
+#opencv-python-headless
+matplotlib
+
+
+
+einops
+pycocotools
