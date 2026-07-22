@@ -1,0 +1,211 @@
+import CloseIcon from "@mui/icons-material/Close"
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore"
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  Paper,
+  Stack,
+  Typography,
+} from "@mui/material"
+import { useState } from "react"
+import { ScannedCard } from "../types/scan"
+import { CardFinish } from "../types/selection"
+import CardCandidateCard from "./CardCandidateCard"
+import ZoomableCardImage from "./ZoomableCardImage"
+
+type DetectedCardResultProps = {
+  index: number
+  finish?: CardFinish
+  onFinishChange: (finish: CardFinish) => void
+  onSelect: (candidateId: string) => void
+  result: ScannedCard
+  selectedId?: string
+}
+
+const DetectedCardResult = ({
+  index,
+  finish,
+  onFinishChange,
+  onSelect,
+  result,
+  selectedId,
+}: DetectedCardResultProps) => {
+  const [isAlternativesOpen, setIsAlternativesOpen] = useState(false)
+  const suggestedMatch = result.matches[0]
+  const selectedMatch = result.matches.find((match) => match.id === selectedId)
+  const alternatives = result.matches.filter((match) => match.id !== selectedId)
+
+  const selectMatch = (candidateId: string) => {
+    onSelect(candidateId)
+    setIsAlternativesOpen(false)
+  }
+
+  return (
+    <Paper
+      component="section"
+      variant="outlined"
+      sx={{ p: { xs: 2, lg: 2.5 } }}
+    >
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        sx={{
+          alignItems: { sm: "flex-start" },
+          justifyContent: "space-between",
+          gap: 1.5,
+          mb: 2.5,
+        }}
+      >
+        <Box>
+          <Typography component="h2" variant="h5" sx={{ fontWeight: 750 }}>
+            Card {index + 1}
+          </Typography>
+          <Typography color="text.secondary" sx={{ mt: 0.35 }}>
+            Recognized text: {result.text || "No text recognized"}
+          </Typography>
+        </Box>
+        {result.texts.length > 0 && (
+          <Stack
+            direction="row"
+            sx={{
+              flexWrap: "wrap",
+              gap: 0.75,
+              justifyContent: { sm: "flex-end" },
+            }}
+          >
+            {result.texts.map((text, textIndex) => (
+              <Chip
+                key={`${text.text}-${textIndex}`}
+                label={`${text.text} · ${Math.round(text.confidence * 100)}% OCR`}
+                size="small"
+                variant="outlined"
+              />
+            ))}
+          </Stack>
+        )}
+      </Stack>
+
+      <Box
+        sx={{
+          display: "grid",
+          gap: 2,
+          gridTemplateColumns: {
+            xs: "1fr",
+            sm: result.card_image ? "190px minmax(0, 1fr)" : "1fr",
+            lg: result.card_image ? "240px minmax(0, 1fr)" : "1fr",
+          },
+        }}
+      >
+        {result.card_image && (
+          <ZoomableCardImage
+            alt={`segmented card ${index + 1}`}
+            image={result.card_image}
+            variant="segmented"
+          />
+        )}
+
+        <Box sx={{ minWidth: 0 }}>
+          {selectedMatch ? (
+            <Box>
+              <CardCandidateCard
+                candidate={selectedMatch}
+                finish={finish}
+                isSelected
+                isSuggested={selectedMatch.id === suggestedMatch?.id}
+                onFinishChange={onFinishChange}
+              />
+              {alternatives.length > 0 && (
+                <Button
+                  onClick={() => setIsAlternativesOpen(true)}
+                  size="small"
+                  startIcon={<ExpandMoreIcon />}
+                  sx={{ my: 1.5 }}
+                >
+                  Choose from {alternatives.length} alternative
+                  {alternatives.length === 1 ? "" : "s"}
+                </Button>
+              )}
+            </Box>
+          ) : (
+            <Alert severity="warning">No matching card printings were found.</Alert>
+          )}
+        </Box>
+      </Box>
+      <Dialog
+        fullWidth
+        maxWidth="xl"
+        onClose={() => setIsAlternativesOpen(false)}
+        open={isAlternativesOpen}
+      >
+        <DialogTitle sx={{ pr: 7 }}>
+          Choose the correct printing for Card {index + 1}
+          <Typography color="text.secondary" variant="body2">
+            Compare each printing with the segmented card from your upload.
+          </Typography>
+        </DialogTitle>
+        <IconButton
+          aria-label="Close alternatives"
+          onClick={() => setIsAlternativesOpen(false)}
+          sx={{ position: "absolute", right: 12, top: 12 }}
+        >
+          <CloseIcon />
+        </IconButton>
+        <DialogContent dividers>
+          <Box
+            sx={{
+              alignItems: "start",
+              display: "grid",
+              gap: 3,
+              gridTemplateColumns: {
+                xs: "1fr",
+                md: result.card_image ? "260px minmax(0, 1fr)" : "1fr",
+              },
+            }}
+          >
+            {result.card_image && (
+              <Box sx={{ position: { md: "sticky" }, top: { md: 0 } }}>
+                <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                  Your segmented card
+                </Typography>
+                <ZoomableCardImage
+                  alt={`segmented card ${index + 1}`}
+                  image={result.card_image}
+                  variant="segmented"
+                />
+              </Box>
+            )}
+            <Box
+              aria-label="Alternative card printings"
+              sx={{
+                display: "grid",
+                gap: 2,
+                gridTemplateColumns: {
+                  xs: "minmax(0, 1fr)",
+                  sm: "repeat(2, minmax(0, 1fr))",
+                  lg: "repeat(3, minmax(0, 1fr))",
+                },
+              }}
+            >
+              {alternatives.map((candidate) => (
+                <CardCandidateCard
+                  candidate={candidate}
+                  comparisonMode
+                  isSuggested={candidate.id === suggestedMatch?.id}
+                  key={candidate.id}
+                  onSelect={() => selectMatch(candidate.id)}
+                />
+              ))}
+            </Box>
+          </Box>
+        </DialogContent>
+      </Dialog>
+    </Paper>
+  )
+}
+
+export default DetectedCardResult

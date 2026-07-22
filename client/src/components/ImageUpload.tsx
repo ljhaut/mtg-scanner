@@ -1,4 +1,5 @@
-import { Box, Container, Stack, Typography } from "@mui/material"
+import RestartAltIcon from "@mui/icons-material/RestartAlt"
+import { Box, Button, Container, Stack, Typography } from "@mui/material"
 import axios from "axios"
 import { FC, useEffect, useState } from "react"
 import { uploadImage } from "../services/scannerService"
@@ -78,53 +79,68 @@ const ImageUpload: FC = () => {
         py: { xs: 6, md: 8 },
       }}
     >
-      <Container maxWidth={scan ? "lg" : "md"}>
+      <Container maxWidth={scan ? "xl" : "md"}>
         <Stack spacing={4}>
-          <Box>
-            <Typography
-              component="p"
-              sx={{
-                color: "primary.main",
-                fontSize: "0.78rem",
-                fontWeight: 800,
-                letterSpacing: "0.08em",
-                mb: 1,
-                textTransform: "uppercase",
-              }}
-            >
-              MTG Scanner
-            </Typography>
-            <Typography
-              id="page-title"
-              component="h1"
-              variant="h2"
-              sx={{
-                color: "#121417",
-                fontSize: { xs: "2.5rem", md: "4.5rem" },
-                fontWeight: 800,
-                letterSpacing: 0,
-                lineHeight: 1,
-              }}
-            >
-              {scan ? "Your scan results" : "Upload a card image"}
-            </Typography>
-            <Typography
-              sx={{
-                color: "text.secondary",
-                fontSize: { xs: "1rem", md: "1.2rem" },
-                lineHeight: 1.6,
-                maxWidth: 620,
-                mt: 2,
-              }}
-            >
-              {scan
-                ? `${scan.results.length} card${scan.results.length === 1 ? "" : "s"} detected in ${selectedImage?.name}.`
-                : "Choose a photo containing one or more cards and we’ll identify the likely printings."}
-            </Typography>
-          </Box>
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            sx={{ alignItems: { sm: "flex-start" }, justifyContent: "space-between", gap: 3 }}
+          >
+            <Box>
+              <Typography
+                component="p"
+                sx={{
+                  color: "primary.main",
+                  fontSize: "0.78rem",
+                  fontWeight: 800,
+                  letterSpacing: "0.08em",
+                  mb: 1,
+                  textTransform: "uppercase",
+                }}
+              >
+                MTG Scanner
+              </Typography>
+              <Typography
+                id="page-title"
+                component="h1"
+                variant="h2"
+                sx={{
+                  color: "#121417",
+                  fontSize: { xs: "2.5rem", md: "4.5rem" },
+                  fontWeight: 800,
+                  letterSpacing: 0,
+                  lineHeight: 1,
+                }}
+              >
+                {scan ? "Your scan results" : "Upload a card image"}
+              </Typography>
+              <Typography
+                sx={{
+                  color: "text.secondary",
+                  fontSize: { xs: "1rem", md: "1.2rem" },
+                  lineHeight: 1.6,
+                  maxWidth: 620,
+                  mt: 2,
+                }}
+              >
+                {scan
+                  ? `${scan.results.length} card${scan.results.length === 1 ? "" : "s"} detected in ${selectedImage?.name}.`
+                  : "Choose a photo containing one or more cards and we’ll identify the likely printings."}
+              </Typography>
+            </Box>
+            {scan && (
+              <Button
+                onClick={reset}
+                startIcon={<RestartAltIcon />}
+                variant="contained"
+                sx={{ flexShrink: 0 }}
+              >
+                Scan another image
+              </Button>
+            )}
+          </Stack>
 
           {scan && imageUrl ? (
-            <ScanResults imageUrl={imageUrl} onReset={reset} scan={scan} />
+            <ScanResults imageUrl={imageUrl} scan={scan} />
           ) : (
             <UploadPanel
               error={error}

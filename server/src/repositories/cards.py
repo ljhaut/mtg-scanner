@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 
 async def find_card_candidates(
-    session: AsyncSession, recognized_name: str, limit: int = 5
+    session: AsyncSession, recognized_name: str, limit: int = 10
 ) -> list[dict[str, Any]]:
     query = text(
         """

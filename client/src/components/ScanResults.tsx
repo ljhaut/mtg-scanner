@@ -1,126 +1,109 @@
-import RestartAltIcon from "@mui/icons-material/RestartAlt"
-import {
-  Alert,
-  Box,
-  Button,
-  Chip,
-  Divider,
-  Paper,
-  Stack,
-  Typography,
-} from "@mui/material"
+import { Alert, Box, Paper, Stack, Typography } from "@mui/material"
+import { useState } from "react"
 import { ScanResponse } from "../types/scan"
-import CardCandidateCard from "./CardCandidateCard"
+import { CardFinish, PrintingSelection, SelectedCard } from "../types/selection"
+import DetectedCardResult from "./DetectedCardResult"
+import SelectedCardsTotal from "./SelectedCardsTotal"
 
-interface ScanResultsProps {
+type ScanResultsProps = {
   imageUrl: string
   scan: ScanResponse
-  onReset: () => void
 }
 
-const ScanResults = ({ imageUrl, scan, onReset }: ScanResultsProps) => (
+const ScanResults = ({ imageUrl, scan }: ScanResultsProps) => {
+  const [selections, setSelections] = useState<Record<number, PrintingSelection>>(() =>
+    Object.fromEntries(
+      scan.results.flatMap((result) =>
+        result.matches[0]
+          ? [[result.mask_index, { candidateId: result.matches[0].id, finish: "nonfoil" }]]
+          : [],
+      ),
+    ),
+  )
+  const selectedCards: SelectedCard[] = scan.results.flatMap((result) => {
+    const selection = selections[result.mask_index]
+    const selected = result.matches.find(
+      (candidate) => candidate.id === selection?.candidateId,
+    )
+    return selected ? [{ card: selected, finish: selection.finish }] : []
+  })
+
+  const selectCard = (maskIndex: number, candidateId: string) => {
+    setSelections((current) => ({
+      ...current,
+      [maskIndex]: { candidateId, finish: "nonfoil" },
+    }))
+  }
+
+  const selectFinish = (maskIndex: number, finish: CardFinish) => {
+    setSelections((current) => ({
+      ...current,
+      [maskIndex]: { ...current[maskIndex], finish },
+    }))
+  }
+
+  return (
   <Stack spacing={3}>
-    <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 } }}>
-      <Stack direction={{ xs: "column", md: "row" }} spacing={3}>
-        <Box sx={{ flex: "0 0 38%" }}>
-          <Typography component="h2" variant="h6" sx={{ mb: 1.5 }}>
-            Uploaded image
-          </Typography>
-          <Box
-            alt="Original uploaded card image"
-            component="img"
-            src={imageUrl}
-            sx={{
-              borderRadius: 1.5,
-              display: "block",
-              maxHeight: 620,
-              objectFit: "contain",
-              width: "100%",
-            }}
-          />
-        </Box>
-        <Divider
-          flexItem
-          orientation="vertical"
-          sx={{ display: { xs: "none", md: "block" } }}
-        />
-        <Stack spacing={3} sx={{ flex: 1, minWidth: 0 }}>
-          {scan.results.length === 0 ? (
-            <Alert severity="info">No cards were detected in this image.</Alert>
-          ) : (
-            scan.results.map((result, index) => (
-              <Box key={result.mask_index}>
-                <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-                  {result.card_image && (
-                    <Box
-                      alt={`Segmented card ${index + 1}`}
-                      component="img"
-                      src={result.card_image}
-                      sx={{
-                        alignSelf: { xs: "center", sm: "flex-start" },
-                        maxHeight: 260,
-                        objectFit: "contain",
-                        width: { xs: "65%", sm: 150 },
-                      }}
-                    />
-                  )}
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography
-                      component="h2"
-                      variant="h5"
-                      sx={{ fontWeight: 750 }}
-                    >
-                      Card {index + 1}
-                    </Typography>
-                    <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-                      Recognized text: {result.text || "No text recognized"}
-                    </Typography>
-                    {result.texts.length > 0 && (
-                      <Stack
-                        direction="row"
-                        sx={{ flexWrap: "wrap", gap: 1, mt: 1.5 }}
-                      >
-                        {result.texts.map((text, textIndex) => (
-                          <Chip
-                            key={`${text.text}-${textIndex}`}
-                            label={`${text.text} · ${Math.round(text.confidence * 100)}% OCR`}
-                            size="small"
-                            variant="outlined"
-                          />
-                        ))}
-                      </Stack>
-                    )}
-                  </Box>
-                </Stack>
-                <Stack spacing={1.5} sx={{ mt: 2 }}>
-                  {result.matches.length > 0 ? (
-                    result.matches.map((candidate) => (
-                      <CardCandidateCard
-                        candidate={candidate}
-                        key={candidate.id}
-                      />
-                    ))
-                  ) : (
-                    <Alert severity="warning">
-                      No matching card printings were found.
-                    </Alert>
-                  )}
-                </Stack>
-              </Box>
-            ))
-          )}
-        </Stack>
-      </Stack>
-    </Paper>
-    <Button
-      onClick={onReset}
-      startIcon={<RestartAltIcon />}
-      variant="contained"
-      sx={{ alignSelf: "flex-start" }}
+    <Box
+      sx={{
+        display: "grid",
+        gap: 2,
+        gridTemplateColumns: {
+          xs: "1fr",
+          md: "minmax(0, 1fr) 220px",
+        },
+      }}
     >
-      Scan another image
-    </Button>
+      <SelectedCardsTotal cards={selectedCards} />
+      <Paper
+        variant="outlined"
+        sx={{ p: 1.5 }}
+      >
+        <Typography
+          color="text.secondary"
+          component="h2"
+          variant="caption"
+          sx={{ display: "block", fontWeight: 700, mb: 1 }}
+        >
+          ORIGINAL IMAGE
+        </Typography>
+        <Box
+          alt="Original uploaded card image"
+          component="img"
+          src={imageUrl}
+          sx={{
+            borderRadius: 1.5,
+            display: "block",
+            height: { xs: 180, md: 130 },
+            objectFit: "contain",
+            width: "100%",
+          }}
+        />
+      </Paper>
+    </Box>
+    <Stack spacing={2.5} sx={{ minWidth: 0 }}>
+      {scan.results.length === 0 ? (
+        <Alert severity="info">No cards were detected in this image.</Alert>
+      ) : (
+        scan.results.map((result, index) => (
+          <DetectedCardResult
+            finish={selections[result.mask_index]?.finish}
+            index={index}
+            key={result.mask_index}
+            onFinishChange={(finish) =>
+              selectFinish(result.mask_index, finish)
+            }
+            onSelect={(candidateId) =>
+              selectCard(result.mask_index, candidateId)
+            }
+            result={result}
+            selectedId={selections[result.mask_index]?.candidateId}
+          />
+        ))
+      )}
+    </Stack>
   </Stack>
-)
+  )
+}
 
 export default ScanResults

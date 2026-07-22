@@ -1,6 +1,19 @@
+import CheckCircleIcon from "@mui/icons-material/CheckCircle"
 import LaunchIcon from "@mui/icons-material/Launch"
-import { Box, Chip, Link, Paper, Stack, Typography } from "@mui/material"
+import {
+  Box,
+  Button,
+  Chip,
+  Link,
+  Paper,
+  Stack,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from "@mui/material"
 import { CardCandidate } from "../types/scan"
+import { CardFinish } from "../types/selection"
+import ZoomableCardImage from "./ZoomableCardImage"
 
 const priceLabels: Record<string, string> = {
   usd: "USD",
@@ -17,34 +30,60 @@ const purchaseLabels: Record<string, string> = {
   cardhoarder: "Cardhoarder",
 }
 
-interface CardCandidateCardProps {
+type CardCandidateCardProps = {
   candidate: CardCandidate
+  comparisonMode?: boolean
+  isSelected?: boolean
+  isSuggested?: boolean
+  finish?: CardFinish
+  onFinishChange?: (finish: CardFinish) => void
+  onSelect?: () => void
 }
 
-const CardCandidateCard = ({ candidate }: CardCandidateCardProps) => {
+const CardCandidateCard = ({
+  candidate,
+  comparisonMode = false,
+  isSelected = false,
+  isSuggested = false,
+  finish = "nonfoil",
+  onFinishChange,
+  onSelect,
+}: CardCandidateCardProps) => {
   const image =
     candidate.image_uris?.normal ??
     candidate.image_uris?.large ??
     candidate.image_uris?.small
+  const detailImage =
+    candidate.image_uris?.png ?? candidate.image_uris?.large ?? image
   const prices = Object.entries(candidate.prices).filter(([, value]) => value)
   const purchaseLinks = Object.entries(candidate.purchase_uris ?? {}).filter(
     (entry): entry is [string, string] => Boolean(entry[1]),
   )
+  const hasFoilPrice = Boolean(
+    candidate.prices.usd_foil || candidate.prices.eur_foil,
+  )
 
   return (
-    <Paper variant="outlined" sx={{ overflow: "hidden", p: 2 }}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={2.5}>
+    <Paper
+      variant="outlined"
+      sx={{
+        borderColor: isSelected ? "primary.main" : "divider",
+        boxShadow: isSelected ? "0 8px 24px rgba(31, 77, 71, 0.08)" : "none",
+        height: "100%",
+        overflow: "hidden",
+        p: 1.5,
+      }}
+    >
+      <Stack
+        direction={comparisonMode ? "column" : { xs: "column", sm: "row" }}
+        spacing={1.75}
+      >
         {image && (
-          <Box
+          <ZoomableCardImage
             alt={`${candidate.name} card printing`}
-            component="img"
-            src={image}
-            sx={{
-              alignSelf: { xs: "center", sm: "flex-start" },
-              borderRadius: 1.5,
-              maxWidth: 190,
-              width: { xs: "70%", sm: 140 },
-            }}
+            detailImage={detailImage ?? undefined}
+            image={image}
+            variant={comparisonMode ? "comparison" : "candidate"}
           />
         )}
         <Stack spacing={1.4} sx={{ flex: 1, minWidth: 0 }}>
@@ -57,9 +96,20 @@ const CardCandidateCard = ({ candidate }: CardCandidateCardProps) => {
               {candidate.collector_number}
             </Typography>
           </Box>
-          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
+            {isSelected && (
+              <Chip
+                color="primary"
+                icon={<CheckCircleIcon />}
+                label="Selected"
+                size="small"
+              />
+            )}
+            {isSuggested && !isSelected && (
+              <Chip label="Scanner suggestion" size="small" variant="outlined" />
+            )}
             <Chip
-              color="primary"
+              color={isSelected ? "default" : "primary"}
               label={`${Math.round(candidate.score * 100)}% match`}
               size="small"
             />
@@ -109,6 +159,40 @@ const CardCandidateCard = ({ candidate }: CardCandidateCardProps) => {
                 </Link>
               ))}
             </Stack>
+          )}
+          {isSelected && hasFoilPrice && onFinishChange && (
+            <Box>
+              <Typography
+                color="text.secondary"
+                variant="caption"
+                sx={{ display: "block", fontWeight: 700, mb: 0.5 }}
+              >
+                FINISH
+              </Typography>
+              <ToggleButtonGroup
+                exclusive
+                onChange={(_, value: CardFinish | null) => {
+                  if (value) onFinishChange(value)
+                }}
+                size="small"
+                value={finish}
+              >
+                <ToggleButton value="nonfoil">Non-foil</ToggleButton>
+                <ToggleButton value="foil">Foil</ToggleButton>
+              </ToggleButtonGroup>
+            </Box>
+          )}
+          {onSelect && (
+            <Button
+              disabled={isSelected}
+              onClick={onSelect}
+              size="small"
+              startIcon={isSelected ? <CheckCircleIcon /> : undefined}
+              sx={{ alignSelf: "flex-start", mt: "auto" }}
+              variant={isSelected ? "text" : "outlined"}
+            >
+              {isSelected ? "Selected printing" : "Select this printing"}
+            </Button>
           )}
         </Stack>
       </Stack>
