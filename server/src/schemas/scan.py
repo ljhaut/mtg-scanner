@@ -1,0 +1,23 @@
+from pydantic import BaseModel, Field
+
+from schemas.cards import CardCandidate
+
+
+class OcrTextCandidate(BaseModel):
+    text: str
+    confidence: float = Field(ge=0, le=1)
+
+
+class ScannedCard(BaseModel):
+    mask_index: int = Field(ge=0)
+    text: str = Field(description="Combined OCR text used for card-name matching.")
+    texts: list[OcrTextCandidate] = Field(
+        description="Individual OCR fragments and their confidence scores."
+    )
+    matches: list[CardCandidate] = Field(
+        description="Scryfall printings ranked by fuzzy name similarity."
+    )
+
+
+class ScanResponse(BaseModel):
+    results: list[ScannedCard]

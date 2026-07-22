@@ -88,9 +88,13 @@ def ocr_masks_for_image(image, results, ocr: PaddleOCR, min_score=0.5):
                 for line in result[0]:
                     box, (text, score) = line
                     if not is_short_numeric_ocr_noise(text):
-                        texts.append((text, float(score)))
+                        texts.append({"text": text, "confidence": float(score)})
 
-            best_text = " ".join(text for text, score in texts if score >= min_score)
+            best_text = " ".join(
+                item["text"]
+                for item in texts
+                if item["confidence"] >= min_score
+            )
 
             print(f"mask {mask_index}: {texts}")
 

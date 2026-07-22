@@ -20,6 +20,8 @@ async def find_card_candidates(
                 cards.released_at,
                 cards.rarity,
                 cards.image_uris,
+                cards.prices,
+                cards.purchase_uris,
                 GREATEST(
                     similarity(lower(cards.name), lower(:name)),
                     similarity(lower(COALESCE(cards.printed_name, '')), lower(:name))
@@ -40,6 +42,8 @@ async def find_card_candidates(
                 cards.released_at,
                 cards.rarity,
                 COALESCE(faces.image_uris, cards.image_uris) AS image_uris,
+                cards.prices,
+                cards.purchase_uris,
                 GREATEST(
                     similarity(lower(faces.name), lower(:name)),
                     similarity(lower(COALESCE(faces.printed_name, '')), lower(:name))

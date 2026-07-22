@@ -53,6 +53,7 @@ class ScryfallCard(Base):
     games: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
     finishes: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
     prices: Mapped[dict[str, str | None]] = mapped_column(JSONB, nullable=False)
+    purchase_uris: Mapped[dict[str, str] | None] = mapped_column(JSONB)
     raw_data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     imported_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

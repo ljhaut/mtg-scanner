@@ -112,6 +112,7 @@ def _card_row(card: dict[str, Any], imported_at: datetime) -> dict[str, Any]:
         "games": card.get("games", []),
         "finishes": card.get("finishes", []),
         "prices": card.get("prices", {}),
+        "purchase_uris": card.get("purchase_uris"),
         "raw_data": card,
         "imported_at": imported_at,
     }
