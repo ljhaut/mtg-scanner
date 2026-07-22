@@ -1,6 +1,5 @@
 import os
 
-import torch
 from fastapi import Depends, Request
 from huggingface_hub import login
 from paddleocr import PaddleOCR

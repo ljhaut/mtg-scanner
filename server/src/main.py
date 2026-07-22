@@ -1,7 +1,9 @@
 from contextlib import asynccontextmanager
 
 import torch
+from api.cards import cards_router
 from api.scan import scan_router
+from database.connection import engine
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -20,7 +22,9 @@ async def lifespan(app: FastAPI):
     app.state.device = device
     app.state.ai_models = AIModels(device=device)
 
-    yield    
+    yield
+
+    await engine.dispose()
 
 app = FastAPI(lifespan=lifespan)
 
@@ -33,6 +37,7 @@ app.add_middleware(
 )
 
 app.include_router(scan_router)
+app.include_router(cards_router)
 
 if __name__ == "__main__":
     import uvicorn
