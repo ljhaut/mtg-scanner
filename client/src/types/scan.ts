@@ -20,6 +20,7 @@ export type CardCandidate = {
 
 export type ScannedCard = {
   mask_index: number
+  card_image: string | null
   text: string
   texts: OcrTextCandidate[]
   matches: CardCandidate[]

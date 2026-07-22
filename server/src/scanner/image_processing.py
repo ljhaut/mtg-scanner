@@ -1,3 +1,6 @@
+import base64
+from io import BytesIO
+
 import cv2
 import numpy as np
 import torch
@@ -28,6 +31,22 @@ def roi_from_mask(image, mask, padding=16):
     crop_mask = m[y1:y2 + 1, x1:x2 + 1]
 
     return Image.fromarray(crop), crop_mask
+
+
+def segmented_image_data_url(image, mask):
+    roi_result = roi_from_mask(image, mask, padding=12)
+    if roi_result is None:
+        return None
+
+    crop, crop_mask = roi_result
+    segmented_crop = crop.convert("RGBA")
+    segmented_crop.putalpha(Image.fromarray(crop_mask * 255))
+
+    buffer = BytesIO()
+    segmented_crop.save(buffer, format="WEBP", quality=85, method=4)
+    encoded_image = base64.b64encode(buffer.getvalue()).decode("ascii")
+
+    return f"data:image/webp;base64,{encoded_image}"
 
 def enhance_roi_basic(pil_img, scale=3):
     img = np.asarray(pil_img.convert("RGB"))
@@ -82,6 +101,7 @@ def ocr_masks_for_image(image, results, ocr: PaddleOCR, min_score=0.5):
     for mask_index, mask in enumerate(results["masks"]):
         try:
             result, _, _ = read_card_name_from_roi(image, mask, ocr=ocr)
+            card_image = segmented_image_data_url(image, mask)
 
             texts = []
             if result and result[0]:
@@ -102,6 +122,7 @@ def ocr_masks_for_image(image, results, ocr: PaddleOCR, min_score=0.5):
                 "mask_index": mask_index,
                 "text": best_text,
                 "texts": texts,
+                "card_image": card_image,
             })
 
         except Exception as e:

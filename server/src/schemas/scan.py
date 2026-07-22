@@ -10,6 +10,9 @@ class OcrTextCandidate(BaseModel):
 
 class ScannedCard(BaseModel):
     mask_index: int = Field(ge=0)
+    card_image: str | None = Field(
+        description="WebP data URL of the card crop produced from the segmentation mask."
+    )
     text: str = Field(description="Combined OCR text used for card-name matching.")
     texts: list[OcrTextCandidate] = Field(
         description="Individual OCR fragments and their confidence scores."

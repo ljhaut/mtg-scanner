@@ -50,31 +50,48 @@ const ScanResults = ({ imageUrl, scan, onReset }: ScanResultsProps) => (
           ) : (
             scan.results.map((result, index) => (
               <Box key={result.mask_index}>
-                <Typography
-                  component="h2"
-                  variant="h5"
-                  sx={{ fontWeight: 750 }}
-                >
-                  Card {index + 1}
-                </Typography>
-                <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-                  Recognized text: {result.text || "No text recognized"}
-                </Typography>
-                {result.texts.length > 0 && (
-                  <Stack
-                    direction="row"
-                    sx={{ flexWrap: "wrap", gap: 1, mt: 1.5 }}
-                  >
-                    {result.texts.map((text, textIndex) => (
-                      <Chip
-                        key={`${text.text}-${textIndex}`}
-                        label={`${text.text} · ${Math.round(text.confidence * 100)}% OCR`}
-                        size="small"
-                        variant="outlined"
-                      />
-                    ))}
-                  </Stack>
-                )}
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                  {result.card_image && (
+                    <Box
+                      alt={`Segmented card ${index + 1}`}
+                      component="img"
+                      src={result.card_image}
+                      sx={{
+                        alignSelf: { xs: "center", sm: "flex-start" },
+                        maxHeight: 260,
+                        objectFit: "contain",
+                        width: { xs: "65%", sm: 150 },
+                      }}
+                    />
+                  )}
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography
+                      component="h2"
+                      variant="h5"
+                      sx={{ fontWeight: 750 }}
+                    >
+                      Card {index + 1}
+                    </Typography>
+                    <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+                      Recognized text: {result.text || "No text recognized"}
+                    </Typography>
+                    {result.texts.length > 0 && (
+                      <Stack
+                        direction="row"
+                        sx={{ flexWrap: "wrap", gap: 1, mt: 1.5 }}
+                      >
+                        {result.texts.map((text, textIndex) => (
+                          <Chip
+                            key={`${text.text}-${textIndex}`}
+                            label={`${text.text} · ${Math.round(text.confidence * 100)}% OCR`}
+                            size="small"
+                            variant="outlined"
+                          />
+                        ))}
+                      </Stack>
+                    )}
+                  </Box>
+                </Stack>
                 <Stack spacing={1.5} sx={{ mt: 2 }}>
                   {result.matches.length > 0 ? (
                     result.matches.map((candidate) => (
