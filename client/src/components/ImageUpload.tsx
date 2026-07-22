@@ -1,48 +1,84 @@
-import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate"
-import CheckCircleIcon from "@mui/icons-material/CheckCircle"
-import CloudUploadIcon from "@mui/icons-material/CloudUpload"
-import { Box, Button, Container, Stack, Typography } from "@mui/material"
+import { Box, Container, Stack, Typography } from "@mui/material"
+import axios from "axios"
 import { FC, useEffect, useState } from "react"
 import { uploadImage } from "../services/scannerService"
+import { ScanResponse } from "../types/scan"
+import ScanResults from "./ScanResults"
+import UploadPanel from "./UploadPanel"
 
 const ImageUpload: FC = () => {
   const [selectedImage, setSelectedImage] = useState<File | null>(null)
+  const [imageUrl, setImageUrl] = useState<string | null>(null)
+  const [scan, setScan] = useState<ScanResponse | null>(null)
+  const [isUploading, setIsUploading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!selectedImage) {
+      setImageUrl(null)
+      return
+    }
+
+    const url = URL.createObjectURL(selectedImage)
+    setImageUrl(url)
+
+    return () => URL.revokeObjectURL(url)
+  }, [selectedImage])
 
   useEffect(() => {
     const handlePaste = (event: ClipboardEvent) => {
       const files = Array.from(event.clipboardData?.files ?? [])
       const image = files.find((file) => file.type.startsWith("image/"))
 
-      if (image) {
-        setSelectedImage(image)
-      }
+      if (image) handleImageChange(image)
     }
 
     window.addEventListener("paste", handlePaste)
-
-    return () => {
-      window.removeEventListener("paste", handlePaste)
-    }
+    return () => window.removeEventListener("paste", handlePaste)
   }, [])
+
+  const handleImageChange = (image: File | null) => {
+    setSelectedImage(image)
+    setError(null)
+  }
 
   const handleUpload = async () => {
     if (!selectedImage) return
 
-    await uploadImage(selectedImage)
+    setIsUploading(true)
+    setError(null)
+    try {
+      setScan(await uploadImage(selectedImage))
+    } catch (uploadError) {
+      setError(
+        axios.isAxiosError(uploadError)
+          ? (uploadError.response?.data?.detail ??
+              "The image could not be scanned.")
+          : "The image could not be scanned.",
+      )
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
+  const reset = () => {
+    setSelectedImage(null)
+    setScan(null)
+    setError(null)
   }
 
   return (
     <Box
       component="main"
       sx={{
-        minHeight: "100vh",
+        alignItems: scan ? "flex-start" : { xs: "flex-start", md: "center" },
         bgcolor: "background.default",
         display: "flex",
-        alignItems: { xs: "flex-start", md: "center" },
+        minHeight: "100vh",
         py: { xs: 6, md: 8 },
       }}
     >
-      <Container maxWidth="md">
+      <Container maxWidth={scan ? "lg" : "md"}>
         <Stack spacing={4}>
           <Box>
             <Typography
@@ -70,7 +106,7 @@ const ImageUpload: FC = () => {
                 lineHeight: 1,
               }}
             >
-              Upload a card image
+              {scan ? "Your scan results" : "Upload a card image"}
             </Typography>
             <Typography
               sx={{
@@ -81,77 +117,23 @@ const ImageUpload: FC = () => {
                 mt: 2,
               }}
             >
-              Choose an image file to prepare it for scanning by the MTG card
-              recognition backend.
+              {scan
+                ? `${scan.results.length} card${scan.results.length === 1 ? "" : "s"} detected in ${selectedImage?.name}.`
+                : "Choose a photo containing one or more cards and we’ll identify the likely printings."}
             </Typography>
           </Box>
 
-          <Box
-            component="section"
-            aria-labelledby="upload-title"
-            sx={{
-              bgcolor: "#fff",
-              border: "1px dashed",
-              borderColor: selectedImage ? "primary.main" : "divider",
-              borderRadius: 2,
-              p: { xs: 3, md: 5 },
-              textAlign: "center",
-            }}
-          >
-            <Stack spacing={2.5} sx={{ alignItems: "center" }}>
-              <Box
-                sx={{
-                  alignItems: "center",
-                  bgcolor: "primary.main",
-                  borderRadius: "50%",
-                  color: "#fff",
-                  display: "flex",
-                  height: 64,
-                  justifyContent: "center",
-                  width: 64,
-                }}
-              >
-                {selectedImage ? (
-                  <CheckCircleIcon fontSize="large" />
-                ) : (
-                  <AddPhotoAlternateIcon fontSize="large" />
-                )}
-              </Box>
-
-              <Box>
-                <Typography id="upload-title" component="h2" variant="h5">
-                  {selectedImage ? selectedImage.name : "Select card artwork"}
-                </Typography>
-                <Typography color="text.secondary" sx={{ mt: 0.75 }}>
-                  PNG, JPG, GIF, WebP, and other image formats are accepted. You
-                  can also paste an image from your clipboard.
-                </Typography>
-              </Box>
-
-              <Button
-                component="label"
-                startIcon={<CloudUploadIcon />}
-                variant="contained"
-              >
-                Choose image
-                <input
-                  accept="image/*"
-                  hidden
-                  type="file"
-                  onChange={(event) => {
-                    setSelectedImage(event.target.files?.[0] ?? null)
-                  }}
-                />
-              </Button>
-              <Button
-                disabled={!selectedImage}
-                onClick={handleUpload}
-                variant="outlined"
-              >
-                Upload image
-              </Button>
-            </Stack>
-          </Box>
+          {scan && imageUrl ? (
+            <ScanResults imageUrl={imageUrl} onReset={reset} scan={scan} />
+          ) : (
+            <UploadPanel
+              error={error}
+              isUploading={isUploading}
+              onImageChange={handleImageChange}
+              onUpload={handleUpload}
+              selectedImage={selectedImage}
+            />
+          )}
         </Stack>
       </Container>
     </Box>
