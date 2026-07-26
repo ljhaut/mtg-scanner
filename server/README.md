@@ -3,6 +3,10 @@
 Copy `.env.example` to your preferred local environment file and provide the
 required values. Never commit the populated file.
 
+The API bind address defaults to `0.0.0.0:8000`. Override it with
+`SERVER_HOST` and `SERVER_PORT`. Logging defaults to `INFO`; set `LOG_LEVEL` to
+`DEBUG`, `WARNING`, `ERROR`, or `CRITICAL` to change application log verbosity.
+
 ## Python setup
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then

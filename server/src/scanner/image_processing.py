@@ -1,4 +1,5 @@
 import base64
+import logging
 from io import BytesIO
 
 import cv2
@@ -8,6 +9,8 @@ from fastapi import UploadFile
 from paddleocr import PaddleOCR
 from PIL import Image, UnidentifiedImageError
 from transformers import Sam3Model, Sam3Processor
+
+logger = logging.getLogger(__name__)
 
 
 def roi_from_mask(image, mask, padding=16):
@@ -100,10 +103,9 @@ def is_short_numeric_ocr_noise(text):
 
 def ocr_masks_for_image(image, results, ocr: PaddleOCR, min_score=0.5):
     image_ocr_results = []
+    masks = results["masks"]
 
-    print(f"Detected masks: {len(results['masks'])}")
-
-    for mask_index, mask in enumerate(results["masks"]):
+    for mask_index, mask in enumerate(masks):
         try:
             result, _, _ = read_card_name_from_roi(image, mask, ocr=ocr)
             card_image = segmented_image_data_url(image, mask)
@@ -119,7 +121,7 @@ def ocr_masks_for_image(image, results, ocr: PaddleOCR, min_score=0.5):
                 item["text"] for item in texts if item["confidence"] >= min_score
             )
 
-            print(f"mask {mask_index}: {texts}")
+            logger.debug("OCR result for mask %d: %s", mask_index, texts)
 
             image_ocr_results.append(
                 {
@@ -130,9 +132,12 @@ def ocr_masks_for_image(image, results, ocr: PaddleOCR, min_score=0.5):
                 }
             )
 
-        except Exception as e:
-            print(f"mask {mask_index}: ERROR: {e}")
+        except Exception:
+            logger.exception("OCR failed for mask %d", mask_index)
 
+    logger.info(
+        "Scan complete (masks=%d, results=%d)", len(masks), len(image_ocr_results)
+    )
     return image_ocr_results
 
 
