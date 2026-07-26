@@ -1,12 +1,14 @@
+import logging
 from typing import Annotated
 
-from fastapi import APIRouter, File, HTTPException, Request, UploadFile
-
 from database.connection import DatabaseDep
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from repositories.cards import find_card_candidates
 from scanner.image_processing import detect_cards
 from schemas.scan import ScanResponse
 from services.ai import AIModelsDep
+
+logger = logging.getLogger(__name__)
 
 scan_router = APIRouter(prefix="/image-upload", tags=["Image Upload"])
 
@@ -26,6 +28,7 @@ async def upload_image(
     db: DatabaseDep,
     file: Annotated[UploadFile, File(...)],
 ) -> ScanResponse:
+
     if file.content_type not in ALLOWED_CONTENT_TYPES:
         raise HTTPException(
             status_code=415, detail="Only JPEG, PNG, and WebP images are allowed."
@@ -37,6 +40,13 @@ async def upload_image(
         raise HTTPException(
             status_code=413, detail="File size exceeds the maximum limit of 10 MB."
         )
+
+    logger.info(
+        "Received image upload: filename=%s, content_type=%s, size=%d bytes",
+        file.filename,
+        file.content_type,
+        len(contents),
+    )
 
     try:
         image_ocr_results = detect_cards(
