@@ -54,6 +54,24 @@ Re-running the importer upserts current printings, replaces searchable card
 faces, and removes cards no longer present in the latest bulk file. If an import
 fails, the database transaction is rolled back.
 
+## Visual printing index
+
+After applying migrations and importing Scryfall cards, build the persistent
+DINOv2 visual index:
+
+```bash
+PYTHONPATH=src uv run --locked python -m scripts.build_visual_index
+```
+
+By default, reference images are cached under `.cache/visual-index`. The command
+indexes physical English printings, commits completed batches, skips unchanged
+successful rows, and retries failed rows when run again. Use `--batch-size`,
+`--concurrency`, or `--cache-dir` to tune resource usage.
+
+The API loads the same embedding model at startup. When an indexed visual match
+is unavailable or uncertain, scans remain usable and require manual printing
+confirmation.
+
 ## API
 
 Start the development API from `server/`:

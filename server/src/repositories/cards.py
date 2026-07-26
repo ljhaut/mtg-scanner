@@ -3,6 +3,8 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+MAX_SCAN_CANDIDATES = 500
+
 
 async def find_card_candidates(
     session: AsyncSession, recognized_name: str, limit: int = 10
@@ -65,4 +67,102 @@ async def find_card_candidates(
         """
     )
     result = await session.execute(query, {"name": recognized_name, "limit": limit})
+    return [dict(row) for row in result.mappings()]
+
+
+async def find_scan_card_candidates(
+    session: AsyncSession, recognized_name: str
+) -> list[dict[str, Any]]:
+    """Return printings for the best title identity found by fuzzy OCR matching."""
+    query = text(
+        """
+        WITH searchable_names AS (
+            SELECT
+                COALESCE(cards.oracle_id, cards.id) AS identity_id,
+                GREATEST(
+                    similarity(lower(cards.name), lower(:name)),
+                    similarity(
+                        lower(COALESCE(cards.printed_name, '')), lower(:name)
+                    )
+                ) AS name_score
+            FROM scryfall_cards AS cards
+            WHERE cards.lang = 'en'
+              AND 'paper' = ANY(cards.games)
+              AND (
+                  lower(cards.name) % lower(:name)
+                  OR lower(COALESCE(cards.printed_name, '')) % lower(:name)
+              )
+            UNION ALL
+            SELECT
+                COALESCE(cards.oracle_id, cards.id) AS identity_id,
+                GREATEST(
+                    similarity(lower(faces.name), lower(:name)),
+                    similarity(
+                        lower(COALESCE(faces.printed_name, '')), lower(:name)
+                    )
+                ) AS name_score
+            FROM scryfall_card_faces AS faces
+            JOIN scryfall_cards AS cards ON cards.id = faces.card_id
+            WHERE cards.lang = 'en'
+              AND 'paper' = ANY(cards.games)
+              AND (
+                  lower(faces.name) % lower(:name)
+                  OR lower(COALESCE(faces.printed_name, '')) % lower(:name)
+              )
+        ),
+        matched_identity AS (
+            SELECT identity_id
+            FROM searchable_names
+            ORDER BY name_score DESC
+            LIMIT 1
+        )
+        SELECT
+            cards.id,
+            cards.oracle_id,
+            cards.name,
+            cards.set_code,
+            cards.set_name,
+            cards.collector_number,
+            cards.released_at,
+            cards.rarity,
+            cards.image_uris,
+            cards.prices,
+            cards.purchase_uris,
+            GREATEST(
+                similarity(lower(cards.name), lower(:name)),
+                similarity(lower(COALESCE(cards.printed_name, '')), lower(:name))
+            ) AS score
+        FROM scryfall_cards AS cards
+        JOIN matched_identity AS matched
+          ON COALESCE(cards.oracle_id, cards.id) = matched.identity_id
+        WHERE cards.lang = 'en'
+          AND 'paper' = ANY(cards.games)
+        ORDER BY cards.released_at DESC NULLS LAST, cards.set_code,
+                 cards.collector_number
+        LIMIT :limit
+        """
+    )
+    result = await session.execute(
+        query, {"name": recognized_name, "limit": MAX_SCAN_CANDIDATES}
+    )
+    return [dict(row) for row in result.mappings()]
+
+
+async def find_visual_index_entries(
+    session: AsyncSession, card_ids: list[Any]
+) -> list[dict[str, Any]]:
+    if not card_ids:
+        return []
+    query = text(
+        """
+        SELECT card_id, face_index, art_embedding, full_card_embedding,
+               source_fingerprint
+        FROM scryfall_card_visual_index
+        WHERE card_id = ANY(CAST(:card_ids AS uuid[]))
+          AND status = 'ready'
+          AND art_embedding IS NOT NULL
+          AND full_card_embedding IS NOT NULL
+        """
+    )
+    result = await session.execute(query, {"card_ids": card_ids})
     return [dict(row) for row in result.mappings()]

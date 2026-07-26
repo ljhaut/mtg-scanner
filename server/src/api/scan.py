@@ -1,12 +1,14 @@
 import logging
 from typing import Annotated
 
-from database.connection import DatabaseDep
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
-from repositories.cards import find_card_candidates
+
+from database.connection import DatabaseDep
+from repositories.cards import find_scan_card_candidates, find_visual_index_entries
 from scanner.image_processing import detect_cards
 from schemas.scan import ScanResponse
 from services.ai import AIModelsDep
+from services.visual_matching import rank_visual_candidates
 
 logger = logging.getLogger(__name__)
 
@@ -61,8 +63,38 @@ async def upload_image(
 
     for result in image_ocr_results:
         recognized_name = result["text"].strip()
-        result["matches"] = (
-            await find_card_candidates(db, recognized_name) if recognized_name else []
+        rectified_image = result.pop("_rectified_image", None)
+        matches = (
+            await find_scan_card_candidates(db, recognized_name)
+            if recognized_name
+            else []
         )
+        result["recognition_status"] = "visual_index_unavailable"
+        result["suggested_printing_id"] = None
+
+        if matches and rectified_image is not None and models.visual_model is not None:
+            try:
+                query_art, query_full_card = models.visual_model.embed_card(
+                    rectified_image
+                )
+                index_entries = await find_visual_index_entries(
+                    db, [match["id"] for match in matches]
+                )
+                matches, status, suggested_id = rank_visual_candidates(
+                    matches, index_entries, query_art, query_full_card
+                )
+                result["recognition_status"] = status
+                result["suggested_printing_id"] = suggested_id
+            except Exception:
+                logger.exception(
+                    "Visual recognition failed for mask %d", result["mask_index"]
+                )
+
+        for match in matches:
+            match.setdefault("name_score", float(match["score"]))
+            match.setdefault("art_score", None)
+            match.setdefault("full_card_score", None)
+            match.setdefault("visual_score", None)
+        result["matches"] = matches
 
     return ScanResponse(results=image_ocr_results)

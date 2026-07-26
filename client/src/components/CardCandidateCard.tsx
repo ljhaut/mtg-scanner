@@ -62,6 +62,9 @@ const CardCandidateCard = ({
   const hasFoilPrice = Boolean(
     candidate.prices.usd_foil || candidate.prices.eur_foil,
   )
+  const displayedScore = candidate.visual_score ?? candidate.score
+  const scoreLabel =
+    candidate.visual_score === null ? "name match" : "visual match"
 
   return (
     <Paper
@@ -110,9 +113,16 @@ const CardCandidateCard = ({
             )}
             <Chip
               color={isSelected ? "default" : "primary"}
-              label={`${Math.round(candidate.score * 100)}% match`}
+              label={`${Math.round(displayedScore * 100)}% ${scoreLabel}`}
               size="small"
             />
+            {candidate.visual_score !== null && (
+              <Chip
+                label={`${Math.round((candidate.name_score ?? candidate.score) * 100)}% name match`}
+                size="small"
+                variant="outlined"
+              />
+            )}
             <Chip label={candidate.rarity} size="small" variant="outlined" />
             {candidate.released_at && (
               <Chip

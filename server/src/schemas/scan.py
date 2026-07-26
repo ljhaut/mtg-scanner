@@ -1,3 +1,6 @@
+from typing import Literal
+from uuid import UUID
+
 from pydantic import BaseModel, Field
 
 from schemas.cards import CardCandidate
@@ -18,8 +21,12 @@ class ScannedCard(BaseModel):
         description="Individual OCR fragments and their confidence scores."
     )
     matches: list[CardCandidate] = Field(
-        description="Scryfall printings ranked by fuzzy name similarity."
+        description="Scryfall printings ranked by visual and name similarity."
     )
+    recognition_status: Literal[
+        "confident", "ambiguous", "low_confidence", "visual_index_unavailable"
+    ]
+    suggested_printing_id: UUID | None = None
 
 
 class ScanResponse(BaseModel):

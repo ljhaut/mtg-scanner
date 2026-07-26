@@ -37,7 +37,9 @@ const DetectedCardResult = ({
   selectedId,
 }: DetectedCardResultProps) => {
   const [isAlternativesOpen, setIsAlternativesOpen] = useState(false)
-  const suggestedMatch = result.matches[0]
+  const suggestedMatch = result.matches.find(
+    (match) => match.id === result.suggested_printing_id,
+  )
   const selectedMatch = result.matches.find((match) => match.id === selectedId)
   const alternatives = result.matches.filter((match) => match.id !== selectedId)
 
@@ -110,6 +112,23 @@ const DetectedCardResult = ({
         )}
 
         <Box sx={{ minWidth: 0 }}>
+          {result.recognition_status !== "confident" &&
+            result.matches.length > 0 && (
+              <Alert
+                severity={
+                  result.recognition_status === "visual_index_unavailable"
+                    ? "info"
+                    : "warning"
+                }
+                sx={{ mb: 1.5 }}
+              >
+                {result.recognition_status === "ambiguous"
+                  ? "Several printings look alike. Confirm the correct printing."
+                  : result.recognition_status === "low_confidence"
+                    ? "The artwork match is uncertain. Confirm the correct printing."
+                    : "Visual matching is unavailable. Results are ranked by the recognized title."}
+              </Alert>
+            )}
           {selectedMatch ? (
             <Box>
               <CardCandidateCard
@@ -132,7 +151,21 @@ const DetectedCardResult = ({
               )}
             </Box>
           ) : (
-            <Alert severity="warning">No matching card printings were found.</Alert>
+            <Box>
+              {result.matches.length === 0 ? (
+                <Alert severity="warning">
+                  No matching card printings were found.
+                </Alert>
+              ) : (
+                <Button
+                  onClick={() => setIsAlternativesOpen(true)}
+                  startIcon={<ExpandMoreIcon />}
+                  variant="outlined"
+                >
+                  Choose from {result.matches.length} possible printings
+                </Button>
+              )}
+            </Box>
           )}
         </Box>
       </Box>

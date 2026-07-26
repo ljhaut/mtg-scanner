@@ -14,8 +14,17 @@ const ScanResults = ({ imageUrl, scan }: ScanResultsProps) => {
   const [selections, setSelections] = useState<Record<number, PrintingSelection>>(() =>
     Object.fromEntries(
       scan.results.flatMap((result) =>
-        result.matches[0]
-          ? [[result.mask_index, { candidateId: result.matches[0].id, finish: "nonfoil" }]]
+        result.recognition_status === "confident" &&
+        result.suggested_printing_id
+          ? [
+              [
+                result.mask_index,
+                {
+                  candidateId: result.suggested_printing_id,
+                  finish: "nonfoil",
+                },
+              ],
+            ]
           : [],
       ),
     ),

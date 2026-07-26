@@ -12,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     SmallInteger,
     Text,
@@ -78,6 +79,9 @@ class ScryfallCard(Base):
     faces: Mapped[list["ScryfallCardFace"]] = relationship(
         back_populates="card", cascade="all, delete-orphan"
     )
+    visual_entries: Mapped[list["ScryfallCardVisualIndex"]] = relationship(
+        back_populates="card", cascade="all, delete-orphan"
+    )
 
 
 class ScryfallCardFace(Base):
@@ -118,3 +122,32 @@ class ScryfallBulkImport(Base):
     card_count: Mapped[int | None] = mapped_column(Integer)
     download_uri: Mapped[str] = mapped_column(Text, nullable=False)
     succeeded: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class ScryfallCardVisualIndex(Base):
+    __tablename__ = "scryfall_card_visual_index"
+    __table_args__ = (
+        UniqueConstraint("card_id", "face_index"),
+        Index("ix_scryfall_card_visual_index_card_id", "card_id"),
+        Index("ix_scryfall_card_visual_index_status", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    card_id: Mapped[UUID] = mapped_column(
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("scryfall_cards.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    face_index: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=-1)
+    model_name: Mapped[str] = mapped_column(Text, nullable=False)
+    preprocessing_version: Mapped[str] = mapped_column(Text, nullable=False)
+    source_art_uri: Mapped[str | None] = mapped_column(Text)
+    source_card_uri: Mapped[str | None] = mapped_column(Text)
+    source_fingerprint: Mapped[str] = mapped_column(Text, nullable=False)
+    art_embedding: Mapped[bytes | None] = mapped_column(LargeBinary)
+    full_card_embedding: Mapped[bytes | None] = mapped_column(LargeBinary)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    error: Mapped[str | None] = mapped_column(Text)
+    indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    card: Mapped[ScryfallCard] = relationship(back_populates="visual_entries")

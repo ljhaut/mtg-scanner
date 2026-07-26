@@ -63,6 +63,10 @@ class CardCandidate(BaseModel):
         le=1,
         description="PostgreSQL trigram similarity score; 1 is an exact match.",
     )
+    name_score: float | None = Field(default=None, ge=0, le=1)
+    art_score: float | None = Field(default=None, ge=-1, le=1)
+    full_card_score: float | None = Field(default=None, ge=-1, le=1)
+    visual_score: float | None = Field(default=None, ge=-1, le=1)
 
 
 class CardSearchResponse(BaseModel):

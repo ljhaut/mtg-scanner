@@ -16,7 +16,17 @@ export type CardCandidate = {
   prices: Record<string, string | null>
   purchase_uris: Record<string, string | null> | null
   score: number
+  name_score: number | null
+  art_score: number | null
+  full_card_score: number | null
+  visual_score: number | null
 }
+
+export type RecognitionStatus =
+  | "confident"
+  | "ambiguous"
+  | "low_confidence"
+  | "visual_index_unavailable"
 
 export type ScannedCard = {
   mask_index: number
@@ -24,6 +34,8 @@ export type ScannedCard = {
   text: string
   texts: OcrTextCandidate[]
   matches: CardCandidate[]
+  recognition_status: RecognitionStatus
+  suggested_printing_id: string | null
 }
 
 export type ScanResponse = {

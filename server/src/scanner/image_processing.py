@@ -12,6 +12,60 @@ from transformers import Sam3Model, Sam3Processor
 
 logger = logging.getLogger(__name__)
 
+RECTIFIED_CARD_SIZE = (630, 880)
+ART_CROP_BOX = (0.07, 0.11, 0.93, 0.58)
+
+
+def _ordered_box_points(points):
+    points = np.asarray(points, dtype=np.float32)
+    sums = points.sum(axis=1)
+    differences = np.diff(points, axis=1).reshape(-1)
+    return np.array(
+        [
+            points[np.argmin(sums)],
+            points[np.argmin(differences)],
+            points[np.argmax(sums)],
+            points[np.argmax(differences)],
+        ],
+        dtype=np.float32,
+    )
+
+
+def rectify_card_from_mask(image, mask):
+    """Perspective-correct a segmented card into a stable portrait image."""
+    img = np.asarray(image.convert("RGB"))
+    binary_mask = mask.cpu().numpy() if hasattr(mask, "cpu") else np.asarray(mask)
+    binary_mask = (binary_mask > 0).astype(np.uint8)
+    contours, _ = cv2.findContours(
+        binary_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+    )
+    if not contours:
+        return None
+
+    contour = max(contours, key=cv2.contourArea)
+    if cv2.contourArea(contour) < 100:
+        return None
+
+    source = _ordered_box_points(cv2.boxPoints(cv2.minAreaRect(contour)))
+    width, height = RECTIFIED_CARD_SIZE
+    destination = np.array(
+        [[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]],
+        dtype=np.float32,
+    )
+    transform = cv2.getPerspectiveTransform(source, destination)
+    rectified = cv2.warpPerspective(
+        img, transform, (width, height), flags=cv2.INTER_CUBIC
+    )
+    return Image.fromarray(rectified)
+
+
+def crop_art_region(card_image):
+    width, height = card_image.size
+    x1, y1, x2, y2 = ART_CROP_BOX
+    return card_image.crop(
+        (int(width * x1), int(height * y1), int(width * x2), int(height * y2))
+    )
+
 
 def roi_from_mask(image, mask, padding=16):
     img = np.asarray(image.convert("RGB"))
@@ -109,6 +163,7 @@ def ocr_masks_for_image(image, results, ocr: PaddleOCR, min_score=0.5):
         try:
             result, _, _ = read_card_name_from_roi(image, mask, ocr=ocr)
             card_image = segmented_image_data_url(image, mask)
+            rectified_image = rectify_card_from_mask(image, mask)
 
             texts = []
             if result and result[0]:
@@ -129,6 +184,7 @@ def ocr_masks_for_image(image, results, ocr: PaddleOCR, min_score=0.5):
                     "text": best_text,
                     "texts": texts,
                     "card_image": card_image,
+                    "_rectified_image": rectified_image,
                 }
             )
 
