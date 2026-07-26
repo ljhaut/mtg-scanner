@@ -11,6 +11,7 @@ FULL_CARD_WEIGHT = 0.2
 CONFIDENCE_THRESHOLD = 0.72
 MARGIN_THRESHOLD = 0.035
 REFERENCE_TIE_THRESHOLD = 0.995
+GLOBAL_SEARCH_LIMIT = 30
 
 
 def embedding_to_bytes(embedding: np.ndarray) -> bytes:
@@ -29,6 +30,67 @@ def cosine_similarity(left: np.ndarray, right: np.ndarray) -> float:
     if left.shape != right.shape or not left.size:
         return 0.0
     return float(np.clip(np.dot(left, right), -1.0, 1.0))
+
+
+class GlobalVisualSearchIndex:
+    """In-memory artwork matrix used only when OCR cannot resolve a title."""
+
+    def __init__(self) -> None:
+        self.card_ids: list[Any] = []
+        self.embeddings = np.empty((0, 0), dtype=np.float32)
+
+    @property
+    def is_loaded(self) -> bool:
+        return bool(self.card_ids)
+
+    def load(self, entries: list[dict[str, Any]]) -> None:
+        card_ids = []
+        embeddings = []
+        for entry in entries:
+            embedding = embedding_from_bytes(entry["art_embedding"])
+            if not embedding.size:
+                continue
+            card_ids.append(entry["card_id"])
+            embeddings.append(embedding)
+        if not embeddings:
+            self.card_ids = []
+            self.embeddings = np.empty((0, 0), dtype=np.float32)
+            return
+        dimensions = embeddings[0].shape
+        valid = [
+            (card_id, embedding)
+            for card_id, embedding in zip(card_ids, embeddings, strict=True)
+            if embedding.shape == dimensions
+        ]
+        self.card_ids = [card_id for card_id, _ in valid]
+        self.embeddings = np.ascontiguousarray(
+            np.stack([embedding for _, embedding in valid])
+        )
+
+    def search(
+        self, query_art: np.ndarray, limit: int = GLOBAL_SEARCH_LIMIT
+    ) -> list[Any]:
+        if (
+            not self.is_loaded
+            or query_art.ndim != 1
+            or self.embeddings.shape[1] != query_art.shape[0]
+        ):
+            return []
+        scores = self.embeddings @ query_art
+        take = min(len(scores), max(limit * 4, limit))
+        indexes = np.argpartition(scores, -take)[-take:]
+        indexes = indexes[np.argsort(scores[indexes])[::-1]]
+        unique_card_ids = []
+        seen = set()
+        for index in indexes:
+            card_id = self.card_ids[int(index)]
+            if card_id in seen:
+                continue
+            seen.add(card_id)
+            unique_card_ids.append(card_id)
+            if len(unique_card_ids) >= limit:
+                break
+        return unique_card_ids
 
 
 def rank_visual_candidates(

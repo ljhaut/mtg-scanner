@@ -35,6 +35,7 @@ export type ScannedCard = {
   texts: OcrTextCandidate[]
   matches: CardCandidate[]
   recognition_status: RecognitionStatus
+  recognition_source: "title_and_visual" | "global_visual" | "none"
   suggested_printing_id: string | null
 }
 

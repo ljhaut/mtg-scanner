@@ -4,7 +4,12 @@ from typing import Annotated
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 
 from database.connection import DatabaseDep
-from repositories.cards import find_scan_card_candidates, find_visual_index_entries
+from repositories.cards import (
+    find_card_candidates_by_ids,
+    find_scan_card_candidates,
+    find_visual_index_entries,
+    load_global_art_index_entries,
+)
 from scanner.image_processing import detect_cards
 from schemas.scan import ScanResponse
 from services.ai import AIModelsDep
@@ -71,12 +76,29 @@ async def upload_image(
         )
         result["recognition_status"] = "visual_index_unavailable"
         result["suggested_printing_id"] = None
+        result["recognition_source"] = "none"
 
-        if matches and rectified_image is not None and models.visual_model is not None:
+        if rectified_image is not None and models.visual_model is not None:
             try:
                 query_art, query_full_card = models.visual_model.embed_card(
                     rectified_image
                 )
+                if matches:
+                    result["recognition_source"] = "title_and_visual"
+                else:
+                    async with models.global_visual_index_lock:
+                        if not models.global_visual_index.is_loaded:
+                            global_entries = await load_global_art_index_entries(db)
+                            models.global_visual_index.load(global_entries)
+                            logger.info(
+                                "Loaded %d artwork embeddings for global search",
+                                len(models.global_visual_index.card_ids),
+                            )
+                    global_card_ids = models.global_visual_index.search(query_art)
+                    matches = await find_card_candidates_by_ids(db, global_card_ids)
+                    if matches:
+                        result["recognition_source"] = "global_visual"
+
                 index_entries = await find_visual_index_entries(
                     db, [match["id"] for match in matches]
                 )

@@ -4,6 +4,7 @@ from uuid import uuid4
 import numpy as np
 
 from services.visual_matching import (
+    GlobalVisualSearchIndex,
     embedding_to_bytes,
     rank_visual_candidates,
 )
@@ -24,6 +25,43 @@ def _entry(card_id, art, full_card=None):
 
 
 class VisualMatchingTests(unittest.TestCase):
+    def test_global_index_returns_unique_nearest_cards(self):
+        best_id = uuid4()
+        other_id = uuid4()
+        search_index = GlobalVisualSearchIndex()
+        search_index.load(
+            [
+                {
+                    "card_id": other_id,
+                    "art_embedding": embedding_to_bytes(
+                        np.array([0.0, 1.0], dtype=np.float32)
+                    ),
+                },
+                {
+                    "card_id": best_id,
+                    "art_embedding": embedding_to_bytes(
+                        np.array([1.0, 0.0], dtype=np.float32)
+                    ),
+                },
+                {
+                    "card_id": best_id,
+                    "art_embedding": embedding_to_bytes(
+                        np.array([0.99, 0.01], dtype=np.float32)
+                    ),
+                },
+            ]
+        )
+
+        results = search_index.search(np.array([1.0, 0.0], dtype=np.float32), limit=2)
+
+        self.assertEqual(results, [best_id, other_id])
+
+    def test_empty_global_index_returns_no_candidates(self):
+        search_index = GlobalVisualSearchIndex()
+        self.assertEqual(
+            search_index.search(np.array([1.0, 0.0], dtype=np.float32)), []
+        )
+
     def test_returns_confident_unique_match(self):
         best_id = uuid4()
         other_id = uuid4()

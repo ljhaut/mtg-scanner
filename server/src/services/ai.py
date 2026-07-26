@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from typing import Annotated
 
@@ -9,6 +10,7 @@ from PIL import Image
 from transformers import AutoImageProcessor, AutoModel, Sam3Model, Sam3Processor
 
 from scanner.image_processing import crop_art_region
+from services.visual_matching import GlobalVisualSearchIndex
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +77,8 @@ class AIModels:
                 "Visual embedding model is unavailable; scans will use OCR only"
             )
             self.visual_model = None
+        self.global_visual_index = GlobalVisualSearchIndex()
+        self.global_visual_index_lock = asyncio.Lock()
 
 
 def get_ai_models(request: Request) -> AIModels:

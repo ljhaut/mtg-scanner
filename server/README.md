@@ -72,6 +72,12 @@ The API loads the same embedding model at startup. When an indexed visual match
 is unavailable or uncertain, scans remain usable and require manual printing
 confirmation.
 
+When title OCR finds no database identity, the first such scan lazily loads the
+artwork embeddings into an in-memory search matrix. Subsequent OCR failures use
+that matrix to retrieve a small global artwork shortlist before applying the
+normal art and full-card ranking. Restart the API after rebuilding the visual
+index so the in-memory matrix sees newly indexed images.
+
 ## API
 
 Start the development API from `server/`:

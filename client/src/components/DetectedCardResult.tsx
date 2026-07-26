@@ -70,6 +70,14 @@ const DetectedCardResult = ({
           <Typography color="text.secondary" sx={{ mt: 0.35 }}>
             Recognized text: {result.text || "No text recognized"}
           </Typography>
+          {result.recognition_source === "global_visual" && (
+            <Chip
+              color="secondary"
+              label="Identified from artwork"
+              size="small"
+              sx={{ mt: 1 }}
+            />
+          )}
         </Box>
         {result.texts.length > 0 && (
           <Stack

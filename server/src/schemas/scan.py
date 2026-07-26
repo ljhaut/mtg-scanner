@@ -26,6 +26,7 @@ class ScannedCard(BaseModel):
     recognition_status: Literal[
         "confident", "ambiguous", "low_confidence", "visual_index_unavailable"
     ]
+    recognition_source: Literal["title_and_visual", "global_visual", "none"]
     suggested_printing_id: UUID | None = None
 
 

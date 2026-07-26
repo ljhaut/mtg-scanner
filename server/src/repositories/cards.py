@@ -166,3 +166,52 @@ async def find_visual_index_entries(
     )
     result = await session.execute(query, {"card_ids": card_ids})
     return [dict(row) for row in result.mappings()]
+
+
+async def load_global_art_index_entries(
+    session: AsyncSession,
+) -> list[dict[str, Any]]:
+    query = text(
+        """
+        SELECT visual.card_id, visual.art_embedding
+        FROM scryfall_card_visual_index AS visual
+        JOIN scryfall_cards AS cards ON cards.id = visual.card_id
+        WHERE visual.status = 'ready'
+          AND visual.art_embedding IS NOT NULL
+          AND cards.lang = 'en'
+          AND 'paper' = ANY(cards.games)
+        """
+    )
+    result = await session.execute(query)
+    return [dict(row) for row in result.mappings()]
+
+
+async def find_card_candidates_by_ids(
+    session: AsyncSession, card_ids: list[Any]
+) -> list[dict[str, Any]]:
+    if not card_ids:
+        return []
+    query = text(
+        """
+        SELECT
+            cards.id,
+            cards.oracle_id,
+            cards.name,
+            cards.set_code,
+            cards.set_name,
+            cards.collector_number,
+            cards.released_at,
+            cards.rarity,
+            cards.image_uris,
+            cards.prices,
+            cards.purchase_uris,
+            0.0::real AS score
+        FROM scryfall_cards AS cards
+        WHERE cards.id = ANY(CAST(:card_ids AS uuid[]))
+        """
+    )
+    result = await session.execute(query, {"card_ids": card_ids})
+    candidates_by_id = {row["id"]: dict(row) for row in result.mappings()}
+    return [
+        candidates_by_id[card_id] for card_id in card_ids if card_id in candidates_by_id
+    ]
