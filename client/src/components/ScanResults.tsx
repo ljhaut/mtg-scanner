@@ -1,6 +1,6 @@
 import { Alert, Box, Paper, Stack, Typography } from "@mui/material"
 import { useState } from "react"
-import { ScanResponse } from "../types/scan"
+import { CardCandidate, ScanResponse } from "../types/scan"
 import { CardFinish, PrintingSelection, SelectedCard } from "../types/selection"
 import DetectedCardResult from "./DetectedCardResult"
 import SelectedCardsTotal from "./SelectedCardsTotal"
@@ -12,6 +12,9 @@ type ScanResultsProps = {
 
 const ScanResults = ({ imageUrl, scan }: ScanResultsProps) => {
   const [disregarded, setDisregarded] = useState<Set<number>>(() => new Set())
+  const [matchOverrides, setMatchOverrides] = useState<
+    Record<number, CardCandidate[]>
+  >({})
   const [selections, setSelections] = useState<Record<number, PrintingSelection>>(() =>
     Object.fromEntries(
       scan.results.flatMap((result) =>
@@ -32,7 +35,8 @@ const ScanResults = ({ imageUrl, scan }: ScanResultsProps) => {
   )
   const selectedCards: SelectedCard[] = scan.results.flatMap((result) => {
     const selection = selections[result.mask_index]
-    const selected = result.matches.find(
+    const matches = matchOverrides[result.mask_index] ?? result.matches
+    const selected = matches.find(
       (candidate) => candidate.id === selection?.candidateId,
     )
     return selected ? [{ card: selected, finish: selection.finish }] : []
@@ -64,13 +68,31 @@ const ScanResults = ({ imageUrl, scan }: ScanResultsProps) => {
     })
     if (isCurrentlyDisregarded) {
       const candidateId =
-        result?.suggested_printing_id ?? result?.matches[0]?.id
+        result?.suggested_printing_id ??
+        matchOverrides[maskIndex]?.[0]?.id ??
+        result?.matches[0]?.id
       if (candidateId) {
         setSelections((current) => ({
           ...current,
           [maskIndex]: { candidateId, finish: "nonfoil" },
         }))
       }
+    } else {
+      setSelections((current) => {
+        const next = { ...current }
+        delete next[maskIndex]
+        return next
+      })
+    }
+  }
+
+  const replaceMatches = (
+    maskIndex: number,
+    matches: CardCandidate[],
+  ) => {
+    setMatchOverrides((current) => ({ ...current, [maskIndex]: matches }))
+    if (matches[0]) {
+      selectCard(maskIndex, matches[0].id)
     } else {
       setSelections((current) => {
         const next = { ...current }
@@ -130,8 +152,18 @@ const ScanResults = ({ imageUrl, scan }: ScanResultsProps) => {
       {scan.results.length === 0 ? (
         <Alert severity="info">No cards were detected in this image.</Alert>
       ) : (
-        scan.results.map((result, index) => (
-          <DetectedCardResult
+        scan.results.map((result, index) => {
+          const manualMatches = matchOverrides[result.mask_index]
+          const displayedResult = manualMatches
+            ? {
+                ...result,
+                matches: manualMatches,
+                recognition_source: "none" as const,
+                recognition_status: "visual_index_unavailable" as const,
+                suggested_printing_id: manualMatches[0]?.id ?? null,
+              }
+            : result
+          return <DetectedCardResult
             finish={selections[result.mask_index]?.finish}
             index={index}
             isDisregarded={disregarded.has(result.mask_index)}
@@ -142,13 +174,16 @@ const ScanResults = ({ imageUrl, scan }: ScanResultsProps) => {
             onSelect={(candidateId) =>
               selectCard(result.mask_index, candidateId)
             }
+            onMatchesChange={(matches) =>
+              replaceMatches(result.mask_index, matches)
+            }
             onToggleDisregarded={() =>
               toggleDisregarded(result.mask_index)
             }
-            result={result}
+            result={displayedResult}
             selectedId={selections[result.mask_index]?.candidateId}
           />
-        ))
+        })
       )}
     </Stack>
   </Stack>

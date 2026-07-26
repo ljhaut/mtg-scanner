@@ -2,6 +2,7 @@ import CloseIcon from "@mui/icons-material/Close"
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore"
 import RemoveCircleOutlinedIcon from "@mui/icons-material/RemoveCircleOutlined"
 import RestoreIcon from "@mui/icons-material/Restore"
+import SearchIcon from "@mui/icons-material/Search"
 import {
   Alert,
   Box,
@@ -13,10 +14,12 @@ import {
   IconButton,
   Paper,
   Stack,
+  TextField,
   Typography,
 } from "@mui/material"
 import { useState } from "react"
-import { ScannedCard } from "../types/scan"
+import { searchCardPrintings } from "../services/scannerService"
+import { CardCandidate, ScannedCard } from "../types/scan"
 import { CardFinish } from "../types/selection"
 import CardCandidateCard from "./CardCandidateCard"
 import ZoomableCardImage from "./ZoomableCardImage"
@@ -26,6 +29,7 @@ type DetectedCardResultProps = {
   isDisregarded: boolean
   finish?: CardFinish
   onFinishChange: (finish: CardFinish) => void
+  onMatchesChange: (matches: CardCandidate[]) => void
   onSelect: (candidateId: string) => void
   onToggleDisregarded: () => void
   result: ScannedCard
@@ -37,12 +41,16 @@ const DetectedCardResult = ({
   isDisregarded,
   finish,
   onFinishChange,
+  onMatchesChange,
   onSelect,
   onToggleDisregarded,
   result,
   selectedId,
 }: DetectedCardResultProps) => {
   const [isAlternativesOpen, setIsAlternativesOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState(result.text)
+  const [isSearching, setIsSearching] = useState(false)
+  const [searchError, setSearchError] = useState<string | null>(null)
   const suggestedMatch =
     result.matches.find(
       (match) => match.id === result.suggested_printing_id,
@@ -53,6 +61,29 @@ const DetectedCardResult = ({
   const selectMatch = (candidateId: string) => {
     onSelect(candidateId)
     setIsAlternativesOpen(false)
+  }
+
+  const searchPrintings = async () => {
+    const query = searchQuery.trim()
+    if (query.length < 2) {
+      setSearchError("Enter at least two characters.")
+      return
+    }
+    setIsSearching(true)
+    setSearchError(null)
+    try {
+      const matches = await searchCardPrintings(query)
+      if (matches.length === 0) {
+        setSearchError("No matching card printings were found.")
+      } else {
+        onMatchesChange(matches)
+        setIsAlternativesOpen(true)
+      }
+    } catch {
+      setSearchError("The card search could not be completed.")
+    } finally {
+      setIsSearching(false)
+    }
   }
 
   return (
@@ -125,6 +156,38 @@ const DetectedCardResult = ({
           total.
         </Alert>
       )}
+
+      <Stack
+        component="form"
+        direction={{ xs: "column", sm: "row" }}
+        onSubmit={(event) => {
+          event.preventDefault()
+          void searchPrintings()
+        }}
+        sx={{ alignItems: { sm: "flex-start" }, gap: 1, mb: 2 }}
+      >
+        <TextField
+          error={Boolean(searchError)}
+          fullWidth
+          helperText={
+            searchError ??
+            "Enter the title you can read to load all of its printings."
+          }
+          label="Search this card by title"
+          onChange={(event) => setSearchQuery(event.target.value)}
+          size="small"
+          value={searchQuery}
+        />
+        <Button
+          disabled={isSearching || searchQuery.trim().length < 2}
+          startIcon={<SearchIcon />}
+          type="submit"
+          variant="outlined"
+          sx={{ minWidth: 120 }}
+        >
+          {isSearching ? "Searching…" : "Search"}
+        </Button>
+      </Stack>
 
       <Box
         sx={{
