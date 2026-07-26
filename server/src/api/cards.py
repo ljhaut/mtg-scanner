@@ -1,5 +1,6 @@
-from database.connection import DatabaseDep
 from fastapi import APIRouter, Query
+
+from database.connection import DatabaseDep
 from repositories.cards import find_card_candidates
 from schemas.cards import CardSearchResponse
 
@@ -16,6 +17,4 @@ async def search_cards(
     query: str = Query(alias="q", min_length=2, max_length=200),
     limit: int = Query(default=10, ge=1, le=50),
 ) -> CardSearchResponse:
-    return CardSearchResponse(
-        results=await find_card_candidates(db, query, limit)
-    )
+    return CardSearchResponse(results=await find_card_candidates(db, query, limit))

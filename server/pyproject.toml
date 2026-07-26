@@ -1,0 +1,60 @@
+[project]
+name = "mtg-scanner-server"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic",
+    "asyncpg",
+    "einops",
+    "fastapi",
+    "httpx",
+    "huggingface-hub",
+    "ijson",
+    "matplotlib",
+    "numpy",
+    "opencv-python-headless",
+    "paddleocr",
+    "paddlepaddle",
+    "pillow",
+    "pycocotools",
+    "pydantic-settings",
+    "python-dotenv",
+    "python-multipart",
+    "sqlalchemy[asyncio]",
+    "torch",
+    "torchvision",
+    "tqdm",
+    "transformers",
+    "typing-extensions",
+    "uvicorn",
+]
+
+[dependency-groups]
+dev = [
+    "ruff",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+extend-exclude = [
+    ".venv",
+]
+
+[tool.ruff.lint]
+select = [
+    "B",
+    "E4",
+    "E7",
+    "E9",
+    "F",
+    "I",
+    "UP",
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"

@@ -1,5 +1,5 @@
 import tempfile
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -7,11 +7,12 @@ from uuid import UUID
 
 import httpx
 import ijson
-from database.models import ScryfallBulkImport, ScryfallCard, ScryfallCardFace
 from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from tqdm import tqdm
+
+from database.models import ScryfallBulkImport, ScryfallCard, ScryfallCardFace
 
 SCRYFALL_BULK_DATA_URL = "https://api.scryfall.com/bulk-data"
 REQUEST_HEADERS = {
@@ -155,11 +156,9 @@ async def _upsert_batch(
         await session.execute(insert(ScryfallCardFace).values(faces))
 
 
-async def import_default_cards(
-    session: AsyncSession, batch_size: int = 500
-) -> int:
+async def import_default_cards(session: AsyncSession, batch_size: int = 500) -> int:
     metadata, download_path = await download_default_cards()
-    imported_at = datetime.now(timezone.utc)
+    imported_at = datetime.now(UTC)
     card_count = 0
 
     try:

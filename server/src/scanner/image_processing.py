@@ -27,8 +27,8 @@ def roi_from_mask(image, mask, padding=16):
     x2 = min(xs.max() + padding, w - 1)
     y2 = min(ys.max() + padding, h - 1)
 
-    crop = img[y1:y2 + 1, x1:x2 + 1]
-    crop_mask = m[y1:y2 + 1, x1:x2 + 1]
+    crop = img[y1 : y2 + 1, x1 : x2 + 1]
+    crop_mask = m[y1 : y2 + 1, x1 : x2 + 1]
 
     return Image.fromarray(crop), crop_mask
 
@@ -48,6 +48,7 @@ def segmented_image_data_url(image, mask):
 
     return f"data:image/webp;base64,{encoded_image}"
 
+
 def enhance_roi_basic(pil_img, scale=3):
     img = np.asarray(pil_img.convert("RGB"))
 
@@ -61,6 +62,7 @@ def enhance_roi_basic(pil_img, scale=3):
 
     return Image.fromarray(sharp)
 
+
 def crop_name_area(card_roi):
     img = np.asarray(card_roi.convert("RGB"))
     h, w = img.shape[:2]
@@ -72,6 +74,7 @@ def crop_name_area(card_roi):
     y2 = int(h * 0.20)
 
     return Image.fromarray(img[y1:y2, x1:x2])
+
 
 def read_card_name_from_roi(image, mask, ocr: PaddleOCR):
     roi_result = roi_from_mask(image, mask, padding=12)
@@ -89,9 +92,11 @@ def read_card_name_from_roi(image, mask, ocr: PaddleOCR):
 
     return result, roi, enhanced_name
 
+
 def is_short_numeric_ocr_noise(text):
     text = text.strip()
     return text.isdigit() or (len(text) <= 4 and text[:1].isdigit())
+
 
 def ocr_masks_for_image(image, results, ocr: PaddleOCR, min_score=0.5):
     image_ocr_results = []
@@ -111,26 +116,33 @@ def ocr_masks_for_image(image, results, ocr: PaddleOCR, min_score=0.5):
                         texts.append({"text": text, "confidence": float(score)})
 
             best_text = " ".join(
-                item["text"]
-                for item in texts
-                if item["confidence"] >= min_score
+                item["text"] for item in texts if item["confidence"] >= min_score
             )
 
             print(f"mask {mask_index}: {texts}")
 
-            image_ocr_results.append({
-                "mask_index": mask_index,
-                "text": best_text,
-                "texts": texts,
-                "card_image": card_image,
-            })
+            image_ocr_results.append(
+                {
+                    "mask_index": mask_index,
+                    "text": best_text,
+                    "texts": texts,
+                    "card_image": card_image,
+                }
+            )
 
         except Exception as e:
             print(f"mask {mask_index}: ERROR: {e}")
 
     return image_ocr_results
 
-def detect_cards(source_image: UploadFile, device: str, model: Sam3Model, processor: Sam3Processor, ocr: PaddleOCR):
+
+def detect_cards(
+    source_image: UploadFile,
+    device: str,
+    model: Sam3Model,
+    processor: Sam3Processor,
+    ocr: PaddleOCR,
+):
     try:
         source_image.file.seek(0)
         image = Image.open(source_image.file).convert("RGB")
@@ -146,7 +158,7 @@ def detect_cards(source_image: UploadFile, device: str, model: Sam3Model, proces
         outputs,
         threshold=0.5,
         mask_threshold=0.5,
-        target_sizes=inputs.get("original_sizes").tolist()
+        target_sizes=inputs.get("original_sizes").tolist(),
     )[0]
 
     image_ocr_results = ocr_masks_for_image(image, results, ocr=ocr)

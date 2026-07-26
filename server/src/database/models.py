@@ -3,9 +3,21 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import (ARRAY, BigInteger, Boolean, Date, DateTime, ForeignKey,
-                        Index, Integer, Numeric, SmallInteger, Text,
-                        UniqueConstraint, func)
+from sqlalchemy import (
+    ARRAY,
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    SmallInteger,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -39,7 +51,9 @@ class ScryfallCard(Base):
     color_identity: Mapped[list[str]] = mapped_column(
         ARRAY(Text), nullable=False, default=list
     )
-    keywords: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
+    keywords: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, default=list
+    )
     set_id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), nullable=False)
     set_code: Mapped[str] = mapped_column(Text, nullable=False)
     set_name: Mapped[str] = mapped_column(Text, nullable=False)
@@ -51,7 +65,9 @@ class ScryfallCard(Base):
     card_faces: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
     legalities: Mapped[dict[str, str]] = mapped_column(JSONB, nullable=False)
     games: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
-    finishes: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
+    finishes: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, default=list
+    )
     prices: Mapped[dict[str, str | None]] = mapped_column(JSONB, nullable=False)
     purchase_uris: Mapped[dict[str, str] | None] = mapped_column(JSONB)
     raw_data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
@@ -93,7 +109,9 @@ class ScryfallBulkImport(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     bulk_type: Mapped[str] = mapped_column(Text, nullable=False)
-    scryfall_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    scryfall_updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
     downloaded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
