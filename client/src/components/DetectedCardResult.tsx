@@ -1,5 +1,7 @@
 import CloseIcon from "@mui/icons-material/Close"
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore"
+import RemoveCircleOutlinedIcon from "@mui/icons-material/RemoveCircleOutlined"
+import RestoreIcon from "@mui/icons-material/Restore"
 import {
   Alert,
   Box,
@@ -21,18 +23,22 @@ import ZoomableCardImage from "./ZoomableCardImage"
 
 type DetectedCardResultProps = {
   index: number
+  isDisregarded: boolean
   finish?: CardFinish
   onFinishChange: (finish: CardFinish) => void
   onSelect: (candidateId: string) => void
+  onToggleDisregarded: () => void
   result: ScannedCard
   selectedId?: string
 }
 
 const DetectedCardResult = ({
   index,
+  isDisregarded,
   finish,
   onFinishChange,
   onSelect,
+  onToggleDisregarded,
   result,
   selectedId,
 }: DetectedCardResultProps) => {
@@ -53,7 +59,10 @@ const DetectedCardResult = ({
     <Paper
       component="section"
       variant="outlined"
-      sx={{ p: { xs: 2, lg: 2.5 } }}
+      sx={{
+        bgcolor: isDisregarded ? "action.hover" : "background.paper",
+        p: { xs: 2, lg: 2.5 },
+      }}
     >
       <Stack
         direction={{ xs: "column", sm: "row" }}
@@ -80,26 +89,42 @@ const DetectedCardResult = ({
             />
           )}
         </Box>
-        {result.texts.length > 0 && (
-          <Stack
-            direction="row"
-            sx={{
-              flexWrap: "wrap",
-              gap: 0.75,
-              justifyContent: { sm: "flex-end" },
-            }}
+        <Stack
+          direction="row"
+          sx={{
+            flexWrap: "wrap",
+            gap: 0.75,
+            justifyContent: { sm: "flex-end" },
+          }}
+        >
+          {result.texts.map((text, textIndex) => (
+            <Chip
+              key={`${text.text}-${textIndex}`}
+              label={`${text.text} · ${Math.round(text.confidence * 100)}% OCR`}
+              size="small"
+              variant="outlined"
+            />
+          ))}
+          <Button
+            color={isDisregarded ? "primary" : "warning"}
+            onClick={onToggleDisregarded}
+            size="small"
+            startIcon={
+              isDisregarded ? <RestoreIcon /> : <RemoveCircleOutlinedIcon />
+            }
+            variant="outlined"
           >
-            {result.texts.map((text, textIndex) => (
-              <Chip
-                key={`${text.text}-${textIndex}`}
-                label={`${text.text} · ${Math.round(text.confidence * 100)}% OCR`}
-                size="small"
-                variant="outlined"
-              />
-            ))}
-          </Stack>
-        )}
+            {isDisregarded ? "Include card" : "Disregard card"}
+          </Button>
+        </Stack>
       </Stack>
+
+      {isDisregarded && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          This card is disregarded and is not included in the selected-card
+          total.
+        </Alert>
+      )}
 
       <Box
         sx={{

@@ -11,6 +11,7 @@ type ScanResultsProps = {
 }
 
 const ScanResults = ({ imageUrl, scan }: ScanResultsProps) => {
+  const [disregarded, setDisregarded] = useState<Set<number>>(() => new Set())
   const [selections, setSelections] = useState<Record<number, PrintingSelection>>(() =>
     Object.fromEntries(
       scan.results.flatMap((result) =>
@@ -38,10 +39,45 @@ const ScanResults = ({ imageUrl, scan }: ScanResultsProps) => {
   })
 
   const selectCard = (maskIndex: number, candidateId: string) => {
+    setDisregarded((current) => {
+      const next = new Set(current)
+      next.delete(maskIndex)
+      return next
+    })
     setSelections((current) => ({
       ...current,
       [maskIndex]: { candidateId, finish: "nonfoil" },
     }))
+  }
+
+  const toggleDisregarded = (maskIndex: number) => {
+    const result = scan.results.find((item) => item.mask_index === maskIndex)
+    const isCurrentlyDisregarded = disregarded.has(maskIndex)
+    setDisregarded((current) => {
+      const next = new Set(current)
+      if (isCurrentlyDisregarded) {
+        next.delete(maskIndex)
+      } else {
+        next.add(maskIndex)
+      }
+      return next
+    })
+    if (isCurrentlyDisregarded) {
+      const candidateId =
+        result?.suggested_printing_id ?? result?.matches[0]?.id
+      if (candidateId) {
+        setSelections((current) => ({
+          ...current,
+          [maskIndex]: { candidateId, finish: "nonfoil" },
+        }))
+      }
+    } else {
+      setSelections((current) => {
+        const next = { ...current }
+        delete next[maskIndex]
+        return next
+      })
+    }
   }
 
   const selectFinish = (maskIndex: number, finish: CardFinish) => {
@@ -98,12 +134,16 @@ const ScanResults = ({ imageUrl, scan }: ScanResultsProps) => {
           <DetectedCardResult
             finish={selections[result.mask_index]?.finish}
             index={index}
+            isDisregarded={disregarded.has(result.mask_index)}
             key={result.mask_index}
             onFinishChange={(finish) =>
               selectFinish(result.mask_index, finish)
             }
             onSelect={(candidateId) =>
               selectCard(result.mask_index, candidateId)
+            }
+            onToggleDisregarded={() =>
+              toggleDisregarded(result.mask_index)
             }
             result={result}
             selectedId={selections[result.mask_index]?.candidateId}
