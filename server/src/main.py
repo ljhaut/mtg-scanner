@@ -19,6 +19,7 @@ from api.cards import cards_router
 from api.scan import scan_router
 from config import settings
 from database.connection import engine
+from middleware.request_logging import log_request
 from services.ai import AIModels
 
 logger = logging.getLogger(__name__)
@@ -48,6 +49,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+app.middleware("http")(log_request)
 
 app.add_middleware(
     CORSMiddleware,

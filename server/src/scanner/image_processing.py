@@ -135,7 +135,7 @@ def ocr_masks_for_image(image, results, ocr: PaddleOCR, min_score=0.5):
         except Exception:
             logger.exception("OCR failed for mask %d", mask_index)
 
-    logger.info(
+    logger.debug(
         "Scan complete (masks=%d, results=%d)", len(masks), len(image_ocr_results)
     )
     return image_ocr_results

@@ -41,7 +41,7 @@ async def upload_image(
             status_code=413, detail="File size exceeds the maximum limit of 10 MB."
         )
 
-    logger.info(
+    logger.debug(
         "Received image upload: filename=%s, content_type=%s, size=%d bytes",
         file.filename,
         file.content_type,
