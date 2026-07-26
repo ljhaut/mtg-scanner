@@ -94,7 +94,23 @@ class VisualMatchingTests(unittest.TestCase):
         )
         self.assertEqual(len(ranked), 2)
         self.assertEqual(status, "ambiguous")
-        self.assertIsNone(suggested)
+        self.assertEqual(suggested, ranked[0]["id"])
+
+    def test_low_confidence_still_suggests_top_visual_match(self):
+        card_id = uuid4()
+        query = np.array([1.0, 0.0], dtype=np.float32)
+        weak_reference = np.array([0.0, 1.0], dtype=np.float32)
+
+        ranked, status, suggested = rank_visual_candidates(
+            [_candidate(card_id)],
+            [_entry(card_id, weak_reference)],
+            query,
+            query,
+        )
+
+        self.assertEqual(status, "low_confidence")
+        self.assertEqual(suggested, card_id)
+        self.assertEqual(ranked[0]["id"], card_id)
 
     def test_missing_index_degrades_cleanly(self):
         ranked, status, suggested = rank_visual_candidates(

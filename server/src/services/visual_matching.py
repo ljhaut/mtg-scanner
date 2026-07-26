@@ -144,7 +144,7 @@ def rank_visual_candidates(
 
     top = scored[0]
     if top["visual_score"] < CONFIDENCE_THRESHOLD:
-        return ranked, "low_confidence", None
+        return ranked, "low_confidence", top["id"]
     if len(scored) > 1:
         runner_up = scored[1]
         margin = top["visual_score"] - runner_up["visual_score"]
@@ -155,6 +155,6 @@ def rank_visual_candidates(
             >= REFERENCE_TIE_THRESHOLD
         )
         if margin < MARGIN_THRESHOLD or references_tied:
-            return ranked, "ambiguous", None
+            return ranked, "ambiguous", top["id"]
 
     return ranked, "confident", top["id"]

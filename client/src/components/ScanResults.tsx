@@ -14,7 +14,6 @@ const ScanResults = ({ imageUrl, scan }: ScanResultsProps) => {
   const [selections, setSelections] = useState<Record<number, PrintingSelection>>(() =>
     Object.fromEntries(
       scan.results.flatMap((result) =>
-        result.recognition_status === "confident" &&
         result.suggested_printing_id
           ? [
               [
