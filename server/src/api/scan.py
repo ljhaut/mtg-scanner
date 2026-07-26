@@ -117,6 +117,8 @@ async def upload_image(
             match.setdefault("art_score", None)
             match.setdefault("full_card_score", None)
             match.setdefault("visual_score", None)
+        if result["suggested_printing_id"] is None and matches:
+            result["suggested_printing_id"] = matches[0]["id"]
         result["matches"] = matches
 
     return ScanResponse(results=image_ocr_results)

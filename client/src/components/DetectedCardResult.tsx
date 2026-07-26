@@ -37,9 +37,10 @@ const DetectedCardResult = ({
   selectedId,
 }: DetectedCardResultProps) => {
   const [isAlternativesOpen, setIsAlternativesOpen] = useState(false)
-  const suggestedMatch = result.matches.find(
-    (match) => match.id === result.suggested_printing_id,
-  )
+  const suggestedMatch =
+    result.matches.find(
+      (match) => match.id === result.suggested_printing_id,
+    ) ?? result.matches[0]
   const selectedMatch = result.matches.find((match) => match.id === selectedId)
   const alternatives = result.matches.filter((match) => match.id !== selectedId)
 
