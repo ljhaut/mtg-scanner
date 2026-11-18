@@ -70,12 +70,14 @@ const UploadPanel = ({
 
       <Button
         component="label"
+        disabled={isUploading}
         startIcon={<CloudUploadIcon />}
         variant="contained"
       >
         Choose image
         <input
           accept="image/jpeg,image/png,image/webp"
+          disabled={isUploading}
           hidden
           type="file"
           onChange={(event) => onImageChange(event.target.files?.[0] ?? null)}

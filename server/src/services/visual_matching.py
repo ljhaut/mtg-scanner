@@ -12,6 +12,7 @@ CONFIDENCE_THRESHOLD = 0.72
 MARGIN_THRESHOLD = 0.035
 REFERENCE_TIE_THRESHOLD = 0.995
 GLOBAL_SEARCH_LIMIT = 30
+VISUAL_RESULT_LIMIT = 30
 
 
 def embedding_to_bytes(embedding: np.ndarray) -> bytes:
@@ -141,6 +142,8 @@ def rank_visual_candidates(
     scored = [item for item in ranked if item["visual_score"] is not None]
     if not scored:
         return ranked, "visual_index_unavailable", None
+
+    ranked = ranked[:VISUAL_RESULT_LIMIT]
 
     top = scored[0]
     if top["visual_score"] < CONFIDENCE_THRESHOLD:

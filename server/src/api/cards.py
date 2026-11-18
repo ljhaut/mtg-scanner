@@ -30,4 +30,6 @@ async def search_card_printings(
     query: str = Query(alias="q", min_length=2, max_length=200),
 ) -> CardSearchResponse:
     """Resolve a title and return all English paper printings for that identity."""
-    return CardSearchResponse(results=await find_scan_card_candidates(db, query))
+    return CardSearchResponse(
+        results=await find_scan_card_candidates(db, query, limit=None)
+    )

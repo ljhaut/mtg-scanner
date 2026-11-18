@@ -1,5 +1,23 @@
 # Possible Future Improvements
 
+## Status and scope
+
+This document proposes future work. The search-name table, identity-based response
+contract and `GET /cards/{identity_id}/printings` route below are not implemented.
+See [architecture](docs/architecture.md) and [API](docs/api.md) for current behavior,
+and [development](docs/development.md) for migration and validation practices.
+
+General search currently fuzzy-matches printings and faces. Scan matching and
+manual `GET /cards/printings/search` already choose a best title identity before
+retrieving English paper printings, but resolve it against printing/face rows
+rather than a dedicated unique-name table. The proposed table therefore remains
+a query optimization opportunity; identity resolution is not entirely new behavior.
+
+Preserve printing UUIDs for selection and pricing even if retrieval becomes
+identity-based. Evaluate compatibility with general search, manual correction,
+scan candidate limits and visual ranking. Measure the current queries separately
+before replacing them. The sections below describe a proposed target design.
+
 ## Search unique card identities instead of every printing
 
 The current fuzzy search runs against every Scryfall printing. Cards with many

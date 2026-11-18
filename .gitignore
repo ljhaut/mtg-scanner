@@ -15,3 +15,6 @@ venv/
 
 test_images
 sam3
+
+client/test-results/
+client/playwright-report/

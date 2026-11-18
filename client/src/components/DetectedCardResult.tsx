@@ -49,6 +49,7 @@ const DetectedCardResult = ({
 }: DetectedCardResultProps) => {
   const [isAlternativesOpen, setIsAlternativesOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState(result.text)
+  const [setFilterQuery, setSetFilterQuery] = useState("")
   const [isSearching, setIsSearching] = useState(false)
   const [searchError, setSearchError] = useState<string | null>(null)
   const suggestedMatch =
@@ -57,6 +58,18 @@ const DetectedCardResult = ({
     ) ?? result.matches[0]
   const selectedMatch = result.matches.find((match) => match.id === selectedId)
   const alternatives = result.matches.filter((match) => match.id !== selectedId)
+  const normalizedSetSearchQuery = setFilterQuery.trim().toLocaleLowerCase()
+  const filteredAlternatives = normalizedSetSearchQuery
+    ? alternatives.filter(
+        (candidate) =>
+          candidate.set_name
+            .toLocaleLowerCase()
+            .includes(normalizedSetSearchQuery) ||
+          candidate.set_code
+            .toLocaleLowerCase()
+            .includes(normalizedSetSearchQuery),
+      )
+    : alternatives
 
   const selectMatch = (candidateId: string) => {
     onSelect(candidateId)
@@ -286,6 +299,20 @@ const DetectedCardResult = ({
           <CloseIcon />
         </IconButton>
         <DialogContent dividers>
+          <TextField
+            fullWidth
+            label="Filter by set"
+            onChange={(event) => setSetFilterQuery(event.target.value)}
+            placeholder="Search by set name or code"
+            size="small"
+            slotProps={{
+              input: {
+                startAdornment: <SearchIcon color="action" sx={{ mr: 1 }} />,
+              },
+            }}
+            sx={{ mb: 3 }}
+            value={setFilterQuery}
+          />
           <Box
             sx={{
               alignItems: "start",
@@ -309,28 +336,34 @@ const DetectedCardResult = ({
                 />
               </Box>
             )}
-            <Box
-              aria-label="Alternative card printings"
-              sx={{
-                display: "grid",
-                gap: 2,
-                gridTemplateColumns: {
-                  xs: "minmax(0, 1fr)",
-                  sm: "repeat(2, minmax(0, 1fr))",
-                  lg: "repeat(3, minmax(0, 1fr))",
-                },
-              }}
-            >
-              {alternatives.map((candidate) => (
-                <CardCandidateCard
-                  candidate={candidate}
-                  comparisonMode
-                  isSuggested={candidate.id === suggestedMatch?.id}
-                  key={candidate.id}
-                  onSelect={() => selectMatch(candidate.id)}
-                />
-              ))}
-            </Box>
+            {filteredAlternatives.length > 0 ? (
+              <Box
+                aria-label="Alternative card printings"
+                sx={{
+                  display: "grid",
+                  gap: 2,
+                  gridTemplateColumns: {
+                    xs: "minmax(0, 1fr)",
+                    sm: "repeat(2, minmax(0, 1fr))",
+                    lg: "repeat(3, minmax(0, 1fr))",
+                  },
+                }}
+              >
+                {filteredAlternatives.map((candidate) => (
+                  <CardCandidateCard
+                    candidate={candidate}
+                    comparisonMode
+                    isSuggested={candidate.id === suggestedMatch?.id}
+                    key={candidate.id}
+                    onSelect={() => selectMatch(candidate.id)}
+                  />
+                ))}
+              </Box>
+            ) : (
+              <Alert severity="info">
+                No alternative printings match that set.
+              </Alert>
+            )}
           </Box>
         </DialogContent>
       </Dialog>

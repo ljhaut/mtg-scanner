@@ -4,6 +4,7 @@ from uuid import uuid4
 import numpy as np
 
 from services.visual_matching import (
+    VISUAL_RESULT_LIMIT,
     GlobalVisualSearchIndex,
     embedding_to_bytes,
     rank_visual_candidates,
@@ -78,6 +79,53 @@ class VisualMatchingTests(unittest.TestCase):
         self.assertEqual(status, "confident")
         self.assertEqual(suggested, best_id)
         self.assertEqual(ranked[0]["id"], best_id)
+
+    def test_visual_match_outranks_stronger_ocr_candidate(self):
+        ocr_favorite_id = uuid4()
+        visual_favorite_id = uuid4()
+        query = np.array([1.0, 0.0, 0.0], dtype=np.float32)
+        ocr_favorite = {"id": ocr_favorite_id, "score": 1.0}
+        visual_favorite = {"id": visual_favorite_id, "score": 0.0}
+
+        ranked, status, suggested = rank_visual_candidates(
+            [ocr_favorite, visual_favorite],
+            [
+                _entry(
+                    ocr_favorite_id,
+                    np.array([0.0, 1.0, 0.0], dtype=np.float32),
+                ),
+                _entry(visual_favorite_id, query),
+            ],
+            query,
+            query,
+        )
+
+        self.assertEqual(status, "confident")
+        self.assertEqual(suggested, visual_favorite_id)
+        self.assertEqual(ranked[0]["id"], visual_favorite_id)
+
+    def test_visual_results_are_limited_to_strongest_candidates(self):
+        query = np.array([1.0, 0.0], dtype=np.float32)
+        candidates = []
+        entries = []
+        for index in range(VISUAL_RESULT_LIMIT + 10):
+            card_id = uuid4()
+            candidates.append({"id": card_id, "score": 1.0})
+            entries.append(
+                _entry(
+                    card_id,
+                    np.array([1.0, index / 100.0], dtype=np.float32),
+                )
+            )
+
+        ranked, _, _ = rank_visual_candidates(
+            candidates,
+            entries,
+            query,
+            query,
+        )
+
+        self.assertEqual(len(ranked), VISUAL_RESULT_LIMIT)
 
     def test_identical_reference_art_is_ambiguous(self):
         first_id = uuid4()

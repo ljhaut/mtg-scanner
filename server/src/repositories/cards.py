@@ -71,11 +71,14 @@ async def find_card_candidates(
 
 
 async def find_scan_card_candidates(
-    session: AsyncSession, recognized_name: str
+    session: AsyncSession,
+    recognized_name: str,
+    limit: int | None = MAX_SCAN_CANDIDATES,
 ) -> list[dict[str, Any]]:
     """Return printings for the best title identity found by fuzzy OCR matching."""
+    limit_clause = "LIMIT :limit" if limit is not None else ""
     query = text(
-        """
+        f"""
         WITH searchable_names AS (
             SELECT
                 COALESCE(cards.oracle_id, cards.id) AS identity_id,
@@ -139,12 +142,13 @@ async def find_scan_card_candidates(
           AND 'paper' = ANY(cards.games)
         ORDER BY cards.released_at DESC NULLS LAST, cards.set_code,
                  cards.collector_number
-        LIMIT :limit
+        {limit_clause}
         """
     )
-    result = await session.execute(
-        query, {"name": recognized_name, "limit": MAX_SCAN_CANDIDATES}
-    )
+    parameters: dict[str, Any] = {"name": recognized_name}
+    if limit is not None:
+        parameters["limit"] = limit
+    result = await session.execute(query, parameters)
     return [dict(row) for row in result.mappings()]
 
 

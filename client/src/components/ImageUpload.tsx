@@ -8,54 +8,63 @@ import ScanResults from "./ScanResults"
 import UploadPanel from "./UploadPanel"
 
 const ImageUpload: FC = () => {
-  const [selectedImage, setSelectedImage] = useState<File | null>(null)
-  const [imageUrl, setImageUrl] = useState<string | null>(null)
-  const [scan, setScan] = useState<ScanResponse | null>(null)
+  const [draft, setDraft] = useState<File | null>(null)
+  const [scan, setScan] = useState<{ file: File; response: ScanResponse } | null>(null)
   const [isUploading, setIsUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const resultFile = scan?.file ?? null
+  const scanResponse = scan?.response ?? null
+  const [imageUrl, setImageUrl] = useState<string | null>(null)
+
   useEffect(() => {
-    if (!selectedImage) {
+    if (!resultFile) {
       setImageUrl(null)
       return
     }
 
-    const url = URL.createObjectURL(selectedImage)
+    const url = URL.createObjectURL(resultFile)
     setImageUrl(url)
 
     return () => URL.revokeObjectURL(url)
-  }, [selectedImage])
+  }, [resultFile])
 
   useEffect(() => {
     const handlePaste = (event: ClipboardEvent) => {
+      if (isUploading || scan) return
       const files = Array.from(event.clipboardData?.files ?? [])
       const image = files.find((file) => file.type.startsWith("image/"))
 
-      if (image) handleImageChange(image)
+      if (image) {
+        setDraft(image)
+        setError(null)
+      }
     }
 
     window.addEventListener("paste", handlePaste)
     return () => window.removeEventListener("paste", handlePaste)
-  }, [])
+  }, [isUploading, scan])
 
   const handleImageChange = (image: File | null) => {
-    setSelectedImage(image)
+    if (isUploading || scan) return
+    setDraft(image)
     setError(null)
   }
 
   const handleUpload = async () => {
-    if (!selectedImage) return
+    if (!draft || isUploading || scan) return
 
     setIsUploading(true)
     setError(null)
     try {
-      setScan(await uploadImage(selectedImage))
+      const file = draft
+      setScan({ file, response: await uploadImage(file) })
     } catch (uploadError) {
+      const detail = axios.isAxiosError(uploadError)
+        ? uploadError.response?.data?.detail
+        : undefined
       setError(
-        axios.isAxiosError(uploadError)
-          ? (uploadError.response?.data?.detail ??
-              "The image could not be scanned.")
-          : "The image could not be scanned.",
+        typeof detail === "string" ? detail : "The image could not be scanned.",
       )
     } finally {
       setIsUploading(false)
@@ -63,7 +72,7 @@ const ImageUpload: FC = () => {
   }
 
   const reset = () => {
-    setSelectedImage(null)
+    setDraft(null)
     setScan(null)
     setError(null)
   }
@@ -123,7 +132,7 @@ const ImageUpload: FC = () => {
                 }}
               >
                 {scan
-                  ? `${scan.results.length} card${scan.results.length === 1 ? "" : "s"} detected in ${selectedImage?.name}.`
+                  ? `${scan.response.results.length} card${scan.response.results.length === 1 ? "" : "s"} detected in ${scan.file.name}.`
                   : "Choose a photo containing one or more cards and we’ll identify the likely printings."}
               </Typography>
             </Box>
@@ -139,17 +148,17 @@ const ImageUpload: FC = () => {
             )}
           </Stack>
 
-          {scan && imageUrl ? (
-            <ScanResults imageUrl={imageUrl} scan={scan} />
-          ) : (
+          {scan && imageUrl && scanResponse ? (
+            <ScanResults imageUrl={imageUrl} scan={scanResponse} />
+          ) : !scan ? (
             <UploadPanel
               error={error}
               isUploading={isUploading}
               onImageChange={handleImageChange}
               onUpload={handleUpload}
-              selectedImage={selectedImage}
+              selectedImage={draft}
             />
-          )}
+          ) : null}
         </Stack>
       </Container>
     </Box>

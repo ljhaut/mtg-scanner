@@ -1,3 +1,5 @@
+import gzip
+import json
 import tempfile
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -21,6 +23,27 @@ REQUEST_HEADERS = {
 }
 
 
+def _download_uri(metadata: dict[str, Any]) -> str:
+    uri = metadata.get("jsonl_download_uri") or metadata.get("download_uri")
+    if not isinstance(uri, str) or not uri:
+        raise RuntimeError(
+            "Scryfall default_cards metadata did not contain a download URI."
+        )
+    return uri
+
+
+def _iter_downloaded_cards(metadata: dict[str, Any], download_path: Path):
+    if metadata.get("jsonl_download_uri"):
+        with gzip.open(download_path, "rt", encoding="utf-8") as source:
+            for line in source:
+                if line.strip():
+                    yield json.loads(line)
+        return
+
+    with download_path.open("rb") as source:
+        yield from ijson.items(source, "item", use_float=True)
+
+
 async def download_default_cards() -> tuple[dict[str, Any], Path]:
     tqdm.write("Fetching Scryfall bulk-data metadata...")
     async with httpx.AsyncClient(headers=REQUEST_HEADERS, timeout=60) as client:
@@ -37,20 +60,23 @@ async def download_default_cards() -> tuple[dict[str, Any], Path]:
         if bulk_metadata is None:
             raise RuntimeError("Scryfall did not return default_cards bulk metadata.")
 
+        download_uri = _download_uri(bulk_metadata)
+
         with tempfile.NamedTemporaryFile(
-            prefix="scryfall-default-cards-", suffix=".json", delete=False
+            prefix="scryfall-default-cards-",
+            suffix=".jsonl.gz" if bulk_metadata.get("jsonl_download_uri") else ".json",
+            delete=False,
         ) as destination:
             destination_path = Path(destination.name)
             try:
-                async with client.stream(
-                    "GET", bulk_metadata["download_uri"]
-                ) as download:
+                async with client.stream("GET", download_uri) as download:
                     download.raise_for_status()
                     content_length = download.headers.get("content-length")
                     total_bytes = (
                         int(content_length)
                         if content_length is not None
-                        else bulk_metadata.get("size")
+                        else bulk_metadata.get("compressed_size")
+                        or bulk_metadata.get("size")
                     )
                     with tqdm(
                         total=total_bytes,
@@ -167,15 +193,12 @@ async def import_default_cards(session: AsyncSession, batch_size: int = 500) -> 
 
             card_batch: list[dict[str, Any]] = []
             face_batch: list[dict[str, Any]] = []
-            with (
-                download_path.open("rb") as source,
-                tqdm(
-                    desc="Importing cards",
-                    unit="card",
-                    dynamic_ncols=True,
-                ) as progress,
-            ):
-                for card in ijson.items(source, "item", use_float=True):
+            with tqdm(
+                desc="Importing cards",
+                unit="card",
+                dynamic_ncols=True,
+            ) as progress:
+                for card in _iter_downloaded_cards(metadata, download_path):
                     card_batch.append(_card_row(card, imported_at))
                     face_batch.extend(_face_rows(card))
                     card_count += 1
@@ -199,7 +222,7 @@ async def import_default_cards(session: AsyncSession, batch_size: int = 500) -> 
                         bulk_type="default_cards",
                         scryfall_updated_at=_datetime(metadata.get("updated_at")),
                         card_count=card_count,
-                        download_uri=metadata["download_uri"],
+                        download_uri=_download_uri(metadata),
                         succeeded=True,
                     )
                 )

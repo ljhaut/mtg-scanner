@@ -19,7 +19,13 @@ export const uploadImage = async (file: File): Promise<ScanResponse> => {
 
   const { data } = await api.post<ScanResponse>("/image-upload", formData)
 
-  return data
+  return {
+    ...data,
+    results: data.results.map((result) => ({
+      ...result,
+      matches: result.matches.map(normalizeCandidate),
+    })),
+  }
 }
 
 export const searchCardPrintings = async (

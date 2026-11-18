@@ -33,57 +33,38 @@ const ScanResults = ({ imageUrl, scan }: ScanResultsProps) => {
       ),
     ),
   )
-  const selectedCards: SelectedCard[] = scan.results.flatMap((result) => {
-    const selection = selections[result.mask_index]
-    const matches = matchOverrides[result.mask_index] ?? result.matches
-    const selected = matches.find(
-      (candidate) => candidate.id === selection?.candidateId,
-    )
-    return selected ? [{ card: selected, finish: selection.finish }] : []
-  })
+  const selectedCards: SelectedCard[] = scan.results
+    .filter((result) => !disregarded.has(result.mask_index))
+    .flatMap((result) => {
+      const selection = selections[result.mask_index]
+      const matches = matchOverrides[result.mask_index] ?? result.matches
+      const selected = matches.find(
+        (candidate) => candidate.id === selection?.candidateId,
+      )
+      return selected ? [{ card: selected, finish: selection.finish }] : []
+    })
 
   const selectCard = (maskIndex: number, candidateId: string) => {
-    setDisregarded((current) => {
-      const next = new Set(current)
-      next.delete(maskIndex)
-      return next
+    setSelections((current) => {
+      const existing = current[maskIndex]
+      const finish = existing?.candidateId === candidateId ? existing.finish : "nonfoil"
+      return {
+        ...current,
+        [maskIndex]: { candidateId, finish },
+      }
     })
-    setSelections((current) => ({
-      ...current,
-      [maskIndex]: { candidateId, finish: "nonfoil" },
-    }))
   }
 
   const toggleDisregarded = (maskIndex: number) => {
-    const result = scan.results.find((item) => item.mask_index === maskIndex)
-    const isCurrentlyDisregarded = disregarded.has(maskIndex)
     setDisregarded((current) => {
       const next = new Set(current)
-      if (isCurrentlyDisregarded) {
+      if (next.has(maskIndex)) {
         next.delete(maskIndex)
       } else {
         next.add(maskIndex)
       }
       return next
     })
-    if (isCurrentlyDisregarded) {
-      const candidateId =
-        result?.suggested_printing_id ??
-        matchOverrides[maskIndex]?.[0]?.id ??
-        result?.matches[0]?.id
-      if (candidateId) {
-        setSelections((current) => ({
-          ...current,
-          [maskIndex]: { candidateId, finish: "nonfoil" },
-        }))
-      }
-    } else {
-      setSelections((current) => {
-        const next = { ...current }
-        delete next[maskIndex]
-        return next
-      })
-    }
   }
 
   const replaceMatches = (

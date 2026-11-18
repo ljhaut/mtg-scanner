@@ -78,7 +78,7 @@ class AIModels:
             )
             self.visual_model = None
         self.global_visual_index = GlobalVisualSearchIndex()
-        self.global_visual_index_lock = asyncio.Lock()
+        self.scan_lock = asyncio.Lock()
 
 
 def get_ai_models(request: Request) -> AIModels:

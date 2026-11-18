@@ -2,6 +2,7 @@ import logging
 from typing import Annotated
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.connection import DatabaseDep
 from repositories.cards import (
@@ -12,7 +13,8 @@ from repositories.cards import (
 )
 from scanner.image_processing import detect_cards
 from schemas.scan import ScanResponse
-from services.ai import AIModelsDep
+from services.ai import AIModels, AIModelsDep
+from services.scan_work import run_scan_work
 from services.visual_matching import rank_visual_candidates
 
 logger = logging.getLogger(__name__)
@@ -55,10 +57,21 @@ async def upload_image(
         len(contents),
     )
 
+    async with models.scan_lock:
+        return await process_scan(file, request.app.state.device, models, db)
+
+
+async def process_scan(
+    file: UploadFile,
+    device: str,
+    models: AIModels,
+    db: AsyncSession,
+) -> ScanResponse:
     try:
-        image_ocr_results = detect_cards(
+        image_ocr_results = await run_scan_work(
+            detect_cards,
             file,
-            device=request.app.state.device,
+            device=device,
             model=models.sam3_model,
             processor=models.sam3_processor,
             ocr=models.ocr,
@@ -80,30 +93,43 @@ async def upload_image(
 
         if rectified_image is not None and models.visual_model is not None:
             try:
-                query_art, query_full_card = models.visual_model.embed_card(
-                    rectified_image
+                query_art, query_full_card = await run_scan_work(
+                    models.visual_model.embed_card, rectified_image
+                )
+                ocr_matches_found = bool(matches)
+                if not models.global_visual_index.is_loaded:
+                    global_entries = await load_global_art_index_entries(db)
+                    await run_scan_work(models.global_visual_index.load, global_entries)
+                    logger.info(
+                        "Loaded %d artwork embeddings for global search",
+                        len(models.global_visual_index.card_ids),
+                    )
+                global_card_ids = await run_scan_work(
+                    models.global_visual_index.search, query_art
+                )
+                existing_ids = {match["id"] for match in matches}
+                missing_global_ids = [
+                    card_id
+                    for card_id in global_card_ids
+                    if card_id not in existing_ids
+                ]
+                matches.extend(
+                    await find_card_candidates_by_ids(db, missing_global_ids)
                 )
                 if matches:
-                    result["recognition_source"] = "title_and_visual"
-                else:
-                    async with models.global_visual_index_lock:
-                        if not models.global_visual_index.is_loaded:
-                            global_entries = await load_global_art_index_entries(db)
-                            models.global_visual_index.load(global_entries)
-                            logger.info(
-                                "Loaded %d artwork embeddings for global search",
-                                len(models.global_visual_index.card_ids),
-                            )
-                    global_card_ids = models.global_visual_index.search(query_art)
-                    matches = await find_card_candidates_by_ids(db, global_card_ids)
-                    if matches:
-                        result["recognition_source"] = "global_visual"
+                    result["recognition_source"] = (
+                        "title_and_visual" if ocr_matches_found else "global_visual"
+                    )
 
                 index_entries = await find_visual_index_entries(
                     db, [match["id"] for match in matches]
                 )
-                matches, status, suggested_id = rank_visual_candidates(
-                    matches, index_entries, query_art, query_full_card
+                matches, status, suggested_id = await run_scan_work(
+                    rank_visual_candidates,
+                    matches,
+                    index_entries,
+                    query_art,
+                    query_full_card,
                 )
                 result["recognition_status"] = status
                 result["suggested_printing_id"] = suggested_id

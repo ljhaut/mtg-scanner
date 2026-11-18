@@ -160,36 +160,53 @@ def ocr_masks_for_image(image, results, ocr: PaddleOCR, min_score=0.5):
     masks = results["masks"]
 
     for mask_index, mask in enumerate(masks):
+        card_image = None
+        rectified_image = None
+
         try:
-            result, _, _ = read_card_name_from_roi(image, mask, ocr=ocr)
             card_image = segmented_image_data_url(image, mask)
             rectified_image = rectify_card_from_mask(image, mask)
+        except Exception:
+            logger.exception(
+                "Segmentation/rectification failed for mask %d", mask_index
+            )
 
-            texts = []
+        if card_image is None and rectified_image is None:
+            logger.warning("Skipping invalid crop for mask %d", mask_index)
+            continue
+
+        texts = []
+        try:
+            result, _, _ = read_card_name_from_roi(image, mask, ocr=ocr)
             if result and result[0]:
                 for line in result[0]:
-                    box, (text, score) = line
+                    _, (text, score) = line
+                    if not isinstance(text, str):
+                        raise ValueError(f"Invalid OCR text type: {type(text)}")
+                    confidence = float(score)
+                    if not 0 <= confidence <= 1:
+                        raise ValueError(f"Invalid OCR confidence: {confidence}")
                     if not is_short_numeric_ocr_noise(text):
-                        texts.append({"text": text, "confidence": float(score)})
-
-            best_text = " ".join(
-                item["text"] for item in texts if item["confidence"] >= min_score
-            )
-
-            logger.debug("OCR result for mask %d: %s", mask_index, texts)
-
-            image_ocr_results.append(
-                {
-                    "mask_index": mask_index,
-                    "text": best_text,
-                    "texts": texts,
-                    "card_image": card_image,
-                    "_rectified_image": rectified_image,
-                }
-            )
-
+                        texts.append({"text": text, "confidence": confidence})
         except Exception:
             logger.exception("OCR failed for mask %d", mask_index)
+            texts = []
+
+        best_text = " ".join(
+            item["text"] for item in texts if item["confidence"] >= min_score
+        )
+
+        logger.debug("OCR result for mask %d: %s", mask_index, texts)
+
+        image_ocr_results.append(
+            {
+                "mask_index": mask_index,
+                "text": best_text,
+                "texts": texts,
+                "card_image": card_image,
+                "_rectified_image": rectified_image,
+            }
+        )
 
     logger.debug(
         "Scan complete (masks=%d, results=%d)", len(masks), len(image_ocr_results)
